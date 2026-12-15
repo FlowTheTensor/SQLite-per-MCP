@@ -71,6 +71,7 @@ class Abschnitt:
     Bei Delegation bekommt jeder beauftragte Agent einen eigenen Abschnitt."""
     name: str
     eltern: int | None                                # welcher Abschnitt hat ihn beauftragt? (None = der Mensch)
+    tiefe: int = 0                                    # 0 = vom Menschen beauftragt, 1 = Unteragent, …
     knoten: list[str] = field(default_factory=list)   # Mermaid-Zeilen der Kästen in diesem Abschnitt
     letztes_llm: str | None = None                    # aktueller LLM-Kasten: von hier gehen Tool-Aufrufe ab
     offen: list[tuple[str, str]] = field(default_factory=list)  # (Kasten, Pfeil-Text): fließt in den NÄCHSTEN LLM-Schritt
@@ -81,6 +82,7 @@ class Weg:
         self.abschnitte: list[Abschnitt] = []
         self.ausserhalb: list[str] = []   # Kästen außerhalb der Agenten (Auftrag und Ergebnis beim Menschen)
         self.pfeile: list[str] = []
+        self.wege_zwischen_agenten: dict[int, str] = {}   # Nummer des Pfeils -> "hin" oder "zurueck"
         self._zaehler = 0
 
     # ------------------------------------------------------------------
@@ -97,15 +99,20 @@ class Weg:
             self.abschnitte[abschnitt].knoten.append(zeile)
         return kid
 
-    def _pfeil(self, von: str, nach: str, text: str = ""):
-        self.pfeile.append(f"{von} -->|{text}| {nach}" if text else f"{von} --> {nach}")
+    def _pfeil(self, von: str, nach: str, text: str = "", art: str = ""):
+        """art: "" normaler Pfeil, "hin" Delegation an einen Agenten, "zurueck" Ergebnis an den Auftraggeber."""
+        linie = {"hin": "==>", "zurueck": "-.->"}.get(art, "-->")
+        if art:
+            self.wege_zwischen_agenten[len(self.pfeile)] = art
+        self.pfeile.append(f"{von} {linie}|{text}| {nach}" if text else f"{von} {linie} {nach}")
 
     # ------------------------------------------------------------------
     # Diese Methoden ruft harness.py auf
     # ------------------------------------------------------------------
     def agent(self, name: str, auftrag: str, eltern: int | None = None) -> int:
         """Ein Agent startet. Rückgabe: Nummer seines Abschnitts (braucht der Harness für alle weiteren Meldungen)."""
-        self.abschnitte.append(Abschnitt(name, eltern))
+        tiefe = 0 if eltern is None else self.abschnitte[eltern].tiefe + 1
+        self.abschnitte.append(Abschnitt(name, eltern, tiefe))
         a = len(self.abschnitte) - 1
         if eltern is None:
             # S1: Der Mensch gibt den Auftrag
@@ -113,16 +120,17 @@ class Weg:
         else:
             # Delegation: Der Auftrag kommt vom LLM des beauftragenden Agenten
             start = self._kasten(a, "rund", f"📨 Auftrag von {self.abschnitte[eltern].name}:<br/>{kurz(auftrag)}", "agent")
-            self._pfeil(self.abschnitte[eltern].letztes_llm, start, "delegiert")
+            self._pfeil(self.abschnitte[eltern].letztes_llm, start, "📨 delegiert", "hin")
         self.abschnitte[a].offen = [(start, "")]
         return a
 
     def llm(self, a: int, schritt: int):
         """Ein Durchgang der Agenten-Schleife: Alles, was offen ist, fließt in diesen LLM-Aufruf."""
         ab = self.abschnitte[a]
-        k = self._kasten(a, "rechteck", f"🧠 LLM · Schritt {schritt}", "llm")
+        # Jeder Agent hat sein EIGENES LLM (eigener Kontext): darum steht der Agent im Kasten
+        k = self._kasten(a, "rechteck", f"🧠 LLM von {ab.name}<br/>Schritt {schritt}", "llm")
         for von, text in ab.offen:
-            self._pfeil(von, k, text)
+            self._pfeil(von, k, text, "zurueck" if text.startswith("↩") else "")
         ab.offen = []
         ab.letztes_llm = k
 
@@ -172,12 +180,12 @@ class Weg:
             k = self._kasten(None, "rund", "✅ Ergebnis an den Menschen", "mensch")
             self._pfeil(ab.letztes_llm, k)
         else:
-            k = self._kasten(a, "rund", "■ fertig", "agent")
+            k = self._kasten(a, "rund", f"📤 Endantwort<br/>an {self.abschnitte[ab.eltern].name}", "agent")
             self._pfeil(ab.letztes_llm, k)
 
         # Bei Delegation: Das Ergebnis fließt in den nächsten LLM-Schritt des Auftraggebers
         if ab.eltern is not None:
-            self.abschnitte[ab.eltern].offen.append((k, "Ergebnis"))
+            self.abschnitte[ab.eltern].offen.append((k, "↩ Ergebnis"))
 
     # ------------------------------------------------------------------
     # Ausgabe als Mermaid-Text und als Dateien
@@ -185,15 +193,28 @@ class Weg:
     def als_mermaid(self) -> str:
         zeilen = ["flowchart TD"]
         zeilen += ["    " + z for z in self.ausserhalb]
-        for i, ab in enumerate(self.abschnitte):
+        # Reihenfolge: Mermaid setzt Rahmen, die SPÄTER kommen, weiter nach LINKS.
+        # Darum die tiefsten Unteragenten zuerst: So steht der Auftraggeber links,
+        # seine Schritte laufen von oben nach unten, und Delegationen zeigen nach rechts.
+        reihenfolge = sorted(range(len(self.abschnitte)), key=lambda i: -self.abschnitte[i].tiefe)
+        for i in reihenfolge:
+            ab = self.abschnitte[i]
             # Titel bewusst kurz halten: Mermaid macht den Rahmen nicht breiter als seinen Inhalt,
             # ein langer Titel würde sonst abgeschnitten. Wer beauftragt hat, steht im Auftrags-Kasten.
-            titel = f"🤖 Agent {ab.name}"
+            # Geschützte Leerzeichen und Bindestriche: Mermaid soll den Titel nicht umbrechen,
+            # sonst rutscht die zweite Zeile unter den ersten Kasten (z. B. bei "datenbank-analyst")
+            titel = f"🤖 {ab.name}".replace(" ", "\u00a0").replace("-", "\u2011")
             zeilen.append(f'    subgraph a{i}["{titel}"]')
             zeilen += ["        " + z for z in ab.knoten]
             zeilen.append("    end")
             zeilen.append(f"    style a{i} fill:#fffbeb,stroke:#ca8a04")
         zeilen += ["    " + p for p in self.pfeile]
+        # Wege zwischen Agenten hervorheben: hin dick und orange, zurück dick, orange und gestrichelt
+        for art, stil in (("hin", "stroke:#ea580c,stroke-width:3px"),
+                          ("zurueck", "stroke:#ea580c,stroke-width:3px,stroke-dasharray:8 5")):
+            nummern = [str(n) for n, a in self.wege_zwischen_agenten.items() if a == art]
+            if nummern:
+                zeilen.append(f"    linkStyle {','.join(nummern)} {stil}")
         zeilen += ["    " + k for k in KLASSEN]
         return "\n".join(zeilen)
 
@@ -242,7 +263,11 @@ HTML_VORLAGE = """<!doctype html>
   <span style="background:#fae8ff;border-color:#c026d3">👤 Mensch</span>
   <span style="background:#fef9c3;border-color:#ca8a04">🤖 Agent</span>
   <span style="background:#fee2e2;border-color:#dc2626">⛔ Notbremse</span>
+  <span style="border-color:#ea580c;border-width:2px">━━ 📨 delegiert</span>
+  <span style="border-color:#ea580c;border-width:2px;border-style:dashed">╍╍ ↩ Ergebnis zurück</span>
 </p>
+<p>Jeder Agent hat sein <b>eigenes LLM</b> mit eigenem Kontext: Ein Unteragent kennt nur seinen Auftrag,
+nicht den Verlauf seines Auftraggebers.</p>
 <pre class="mermaid">
 {{MERMAID}}
 </pre>

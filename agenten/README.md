@@ -166,50 +166,50 @@ Nach jedem Lauf speichert der Harness zusätzlich den **Weg durch die Agenten-Sc
 flowchart TD
     k1(["👤 Auftrag:<br/>Trage Marie aus der 10a eine 2 in Informatik ein und berechne, wie sich ihr Notenschnitt …"]):::mensch
     k30(["✅ Ergebnis an den Menschen"]):::mensch
-    subgraph a0["🤖 Agent koordinator"]
-        k2["🧠 LLM · Schritt 1"]:::llm
-        k3(["👤 Rückfrage:<br/>Soll die 2 als mündliche Note oder als Schulaufgabe eingetragen werden?"]):::mensch
-        k4["🧠 LLM · Schritt 2"]:::llm
-        k14["🧠 LLM · Schritt 3"]:::llm
-        k23["🧠 LLM · Schritt 4"]:::llm
-        k29["🧠 LLM · Schritt 5"]:::llm
-    end
-    style a0 fill:#fffbeb,stroke:#ca8a04
-    subgraph a1["🤖 Agent datenbank-analyst"]
+    subgraph a1["🤖 datenbank‑analyst"]
         k5(["📨 Auftrag von koordinator:<br/>Finde in der Schul-Datenbank die Schülerin Marie aus der Klasse 10a (id, Vor- und …"]):::agent
-        k6["🧠 LLM · Schritt 1"]:::llm
+        k6["🧠 LLM von datenbank-analyst<br/>Schritt 1"]:::llm
         k7["🔧 query_database<br/>SELECT id, vorname, nachname, klasse FROM schueler WHERE vorname = 'Marie' AND klasse = …"]:::mcp
-        k8["🧠 LLM · Schritt 2"]:::llm
+        k8["🧠 LLM von datenbank-analyst<br/>Schritt 2"]:::llm
         k9["🔧 query_database<br/>SELECT id, fach, klasse FROM kurse WHERE fach = 'Informatik' AND klasse = '10a'"]:::mcp
-        k10["🧠 LLM · Schritt 3"]:::llm
+        k10["🧠 LLM von datenbank-analyst<br/>Schritt 3"]:::llm
         k11["🔧 query_database<br/>SELECT COUNT(*) AS anzahl, ROUND(AVG(note), 2) AS schnitt FROM noten WHERE schueler_id = …"]:::mcp
-        k12["🧠 LLM · Schritt 4"]:::llm
-        k13(["■ fertig"]):::agent
+        k12["🧠 LLM von datenbank-analyst<br/>Schritt 4"]:::llm
+        k13(["📤 Endantwort<br/>an koordinator"]):::agent
     end
     style a1 fill:#fffbeb,stroke:#ca8a04
-    subgraph a2["🤖 Agent notenverwalter"]
+    subgraph a2["🤖 notenverwalter"]
         k15(["📨 Auftrag von koordinator:<br/>Trage für Marie Hartmann (Klasse 10a, schueler_id 18) im Kurs Informatik der 10a (kurs_id …"]):::agent
-        k16["🧠 LLM · Schritt 1"]:::llm
+        k16["🧠 LLM von notenverwalter<br/>Schritt 1"]:::llm
         k17["🔧 query_database<br/>SELECT s.id, s.vorname, s.nachname, s.klasse, k.id AS kurs_id, k.fach FROM schueler s …"]:::mcp
-        k18["🧠 LLM · Schritt 2"]:::llm
+        k18["🧠 LLM von notenverwalter<br/>Schritt 2"]:::llm
         k19{"👤 Freigabe?<br/>add_grade"}:::mensch
         k20["🔧 add_grade<br/>18 2 2.0 mündlich"]:::mcp
-        k21["🧠 LLM · Schritt 3"]:::llm
-        k22(["■ fertig"]):::agent
+        k21["🧠 LLM von notenverwalter<br/>Schritt 3"]:::llm
+        k22(["📤 Endantwort<br/>an koordinator"]):::agent
     end
     style a2 fill:#fffbeb,stroke:#ca8a04
-    subgraph a3["🤖 Agent pruefer"]
+    subgraph a3["🤖 pruefer"]
         k24(["📨 Auftrag von koordinator:<br/>Prüfe mit eigenen Abfragen: Marie Hartmann (Klasse 10a) hatte in Informatik vorher 2 …"]):::agent
-        k25["🧠 LLM · Schritt 1"]:::llm
+        k25["🧠 LLM von pruefer<br/>Schritt 1"]:::llm
         k26["🔧 query_database<br/>SELECT GROUP_CONCAT(n.note, ' / ') AS noten, COUNT(*) AS anzahl, ROUND(AVG(n.note), 2) AS …"]:::mcp
-        k27["🧠 LLM · Schritt 2"]:::llm
-        k28(["■ fertig"]):::agent
+        k27["🧠 LLM von pruefer<br/>Schritt 2"]:::llm
+        k28(["📤 Endantwort<br/>an koordinator"]):::agent
     end
     style a3 fill:#fffbeb,stroke:#ca8a04
+    subgraph a0["🤖 koordinator"]
+        k2["🧠 LLM von koordinator<br/>Schritt 1"]:::llm
+        k3(["👤 Rückfrage:<br/>Soll die 2 als mündliche Note oder als Schulaufgabe eingetragen werden?"]):::mensch
+        k4["🧠 LLM von koordinator<br/>Schritt 2"]:::llm
+        k14["🧠 LLM von koordinator<br/>Schritt 3"]:::llm
+        k23["🧠 LLM von koordinator<br/>Schritt 4"]:::llm
+        k29["🧠 LLM von koordinator<br/>Schritt 5"]:::llm
+    end
+    style a0 fill:#fffbeb,stroke:#ca8a04
     k1 --> k2
     k2 --> k3
     k3 --> k4
-    k4 -->|delegiert| k5
+    k4 ==>|📨 delegiert| k5
     k5 --> k6
     k6 --> k7
     k7 --> k8
@@ -218,8 +218,8 @@ flowchart TD
     k10 --> k11
     k11 --> k12
     k12 --> k13
-    k13 -->|Ergebnis| k14
-    k14 -->|delegiert| k15
+    k13 -.->|↩ Ergebnis| k14
+    k14 ==>|📨 delegiert| k15
     k15 --> k16
     k16 --> k17
     k17 --> k18
@@ -227,14 +227,16 @@ flowchart TD
     k19 -->|ja| k20
     k20 --> k21
     k21 --> k22
-    k22 -->|Ergebnis| k23
-    k23 -->|delegiert| k24
+    k22 -.->|↩ Ergebnis| k23
+    k23 ==>|📨 delegiert| k24
     k24 --> k25
     k25 --> k26
     k26 --> k27
     k27 --> k28
-    k28 -->|Ergebnis| k29
+    k28 -.->|↩ Ergebnis| k29
     k29 --> k30
+    linkStyle 3,13,22 stroke:#ea580c,stroke-width:3px
+    linkStyle 12,21,27 stroke:#ea580c,stroke-width:3px,stroke-dasharray:8 5
     classDef llm fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
     classDef mcp fill:#dcfce7,stroke:#16a34a,color:#14532d
     classDef mensch fill:#fae8ff,stroke:#c026d3,color:#701a75
@@ -244,7 +246,7 @@ flowchart TD
 
 Das Diagramm zeigt das Beispiel »Team: Marie (10a) eine 2 in Informatik eintragen« (siehe oben): Der koordinator fragt nach der Art der Note, der datenbank-analyst findet Marie und ihren Schnitt, der notenverwalter trägt die Note nach Freigabe ein, der pruefer bestätigt den neuen Schnitt (2,35 → 2,23).
 
-Die Farben entsprechen den Etiketten in der Konsole. Jeder Agent bekommt einen eigenen Kasten, Delegationen erscheinen als Pfeile *delegiert* und *Ergebnis*.
+Die Farben entsprechen den Etiketten in der Konsole. Jeder Agent bekommt einen eigenen Kasten, und jeder hat sein **eigenes LLM** (🧠 *LLM von …*) mit eigenem Kontext. Der Auftraggeber steht links, seine Schritte laufen von oben nach unten. Wege zwischen den Agenten sind orange: dick für *📨 delegiert*, gestrichelt für *↩ Ergebnis* zurück zum Auftraggeber.
 Rote Kästen zeigen, wo der Harness eingegriffen hat (blockiertes Tool, Schrittlimit).
 Die HTML-Datei lädt nur das Zeichenprogramm mermaid.js aus dem Internet. Das Bild entsteht im Browser, die Daten des Laufs verlassen den Rechner nicht.
 
