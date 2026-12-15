@@ -114,6 +114,8 @@ A2A löst ein bestimmtes Problem: Agenten, die **verschiedenen Besitzern** gehö
 
 Deshalb ist bei A2A **jeder Agent ein eigener Server mit eigenem Harness**. Er veröffentlicht eine **Agent Card**, eine Visitenkarte im JSON-Format. Darin steht, **was** er kann (seine *Skills*), aber nicht, **womit** er es tut: keine Tools, kein System-Prompt, kein LLM. Andere Agenten schicken ihm Aufträge über das Netz und bekommen Antworten zurück. Mehr erfahren sie nicht.
 
+> 🪪 **Ausprobieren:** In `llm_spielen.py` hat jeder Agent auf der Team-Karte ein Kartensymbol. Ein Klick zeigt, wie seine Agent Card im Format von A2A 1.0 aussähe, und darunter, was **nicht** darin steht. Erzeugt wird sie aus der Definitionsdatei ([agenten/harness/agent_card.py](../../agenten/harness/agent_card.py)).
+
 ### Warum wir es nicht brauchen
 
 Bei uns gilt: **ein Harness, ein Besitzer, alle Agenten.**

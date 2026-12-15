@@ -98,6 +98,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from beispiele import BEISPIELE
 from harness import Harness, MCPBruecke, Mensch, Protokoll, alle_definitionen, lade_definition
+from harness.agent_card import agent_card, nicht_in_der_karte
 from harness.llm import als_llm_antwort, zerlege_llm_eingabe
 
 
@@ -773,6 +774,11 @@ class AgentFenster:
             self.verlauf.blase("rechts", f"🤖 Du als {self.name}: Tool-Wunsch an den Harness", anzeige, "llm",
                                mono=True)
             self.warten("⚙ Der Harness bearbeitet deinen Tool-Wunsch …")
+            if zerlegt["name"] == "frage_mensch":
+                self.verlauf.kasten("❓ Rückfrage an den Menschen",
+                                    "frage_mensch ist ein Tool des HARNESS, nicht des MCP-Servers.\n"
+                                    "Der Harness hält deine Schleife an und fragt den Menschen (Reiter »Mensch«).\n"
+                                    "Seine Antwort kommt gleich hier als Tool-Ergebnis zurück.")
         else:
             self.verlauf.blase("rechts", f"🤖 Du als {self.name}: Endantwort", text, "llm")
             self.warten("✔ fertig – Endantwort abgegeben")
@@ -837,8 +843,9 @@ class TeamKarte:
         "fertig": ("#e8f5e9", "#2e7d32", "✔ fertig"),
     }
 
-    def __init__(self, eltern, beim_klick):
+    def __init__(self, eltern, beim_klick, karte_zeigen):
         self.beim_klick = beim_klick
+        self.karte_zeigen = karte_zeigen   # Klick auf 🪪: Agent Card dieses Agenten anzeigen
         self.canvas = tk.Canvas(eltern, height=265, bg="#fbfbfd", highlightthickness=0)
         self.canvas.bind("<Configure>", lambda e: self.zeichnen())
         self.definitionen = {}
@@ -853,11 +860,23 @@ class TeamKarte:
         self.zurueck = set()        # gerade zurückgemeldete Ergebnisse (von, nach)
         self.ergebnis_an_mensch = False
         self.lauf_aktiv = False
+        self.frage = None           # (agent, text): Agent wartet auf den Menschen (Rückfrage, Freigabe)
+        self.antwort = None         # (agent, text): Antwort des Menschen geht gerade zurück
 
     # --- Zustand ändern (vom HauptFenster aufgerufen) ---
     def zuruecksetzen(self, start: str):
         self.start, self.zustand, self.hin, self.zurueck = start, {}, set(), set()
         self.ergebnis_an_mensch = False
+        self.frage = self.antwort = None
+        self.zeichnen()
+
+    def mensch_gefragt(self, agent: str, text: str):
+        """Der Harness hält die Schleife von agent an und fragt den Menschen (S2 Freigabe, S3 Rückfrage)."""
+        self.frage, self.antwort = (agent, text), None
+        self.zeichnen()
+
+    def mensch_antwortet(self, agent: str, text: str):
+        self.frage, self.antwort = None, (agent, text)
         self.zeichnen()
 
     def setze(self, agent: str, zustand: str):
@@ -866,6 +885,7 @@ class TeamKarte:
 
     def delegation(self, von: str, nach: str):
         self.zurueck.clear()
+        self.antwort = None
         self.hin.add((von, nach))
         self.zeichnen()
 
@@ -873,6 +893,7 @@ class TeamKarte:
         """von (Unteragent) ist fertig, sein Ergebnis geht an nach (Auftraggeber)."""
         self.hin.discard((nach, von))
         self.zurueck = {(von, nach)}
+        self.antwort = None
         self.zeichnen()
 
     # --- Aufbau: welcher Agent steht in welcher Spalte? ---
@@ -960,6 +981,23 @@ class TeamKarte:
         if self.ergebnis_an_mensch and self.start in pos:
             zurueck_pfeil(self.start, "👤 Mensch", FARBEN["mensch_rand"], "✅ Ergebnis")
 
+        def mensch_bogen(agent, text, zum_menschen):
+            """Bogen OBERHALB zwischen Agent und Mensch: Rückfrage/Freigabe hin, Antwort zurück."""
+            (xa, ya), (xm, ym) = pos[agent], pos["👤 Mensch"]
+            hoch = min(ya, ym) - 62
+            punkte = [xa - bk * 0.4, ya - hk, (xa + xm) / 2, hoch, xm, ym - 30]
+            if not zum_menschen:
+                punkte = punkte[4:] + punkte[2:4] + punkte[:2]
+            c.create_line(*punkte, smooth=True, arrow="last", fill=FARBEN["mensch_rand"], width=3,
+                          dash=(4, 3) if zum_menschen else None, arrowshape=(16, 18, 7))
+            c.create_text((xa + xm) / 2, hoch + 8, text=text, fill=FARBEN["mensch_rand"], font=SCHRIFT_FETT,
+                          anchor="s")
+
+        if self.frage and self.frage[0] in pos:
+            mensch_bogen(self.frage[0], self.frage[1], True)
+        if self.antwort and self.antwort[0] in pos:
+            mensch_bogen(self.antwort[0], self.antwort[1], False)
+
         # 3) Kästen
         x, y = pos["👤 Mensch"]
         c.create_oval(x - 55, y - 30, x + 55, y + 30, fill=FARBEN["mensch"], outline=FARBEN["mensch_rand"], width=2)
@@ -981,17 +1019,25 @@ class TeamKarte:
                 zeile2 += "  ✍ mit Freigabe"
             elif not d.tools and not d.delegiert_an:
                 zeile2 += "  · keine Tools"
-            c.create_text(x, y - 9, text=f"🤖 {name}", font=SCHRIFT_FETT, tags=(marke,))
+            c.create_text(x - 10, y - 9, text=f"🤖 {name}", font=SCHRIFT_FETT, tags=(marke,))
             c.create_text(x, y + 10, text=zeichen or zeile2, font=SCHRIFT_KLEIN,
                           fill=rand if zeichen else FARBEN["grau"], tags=(marke,))
             c.tag_bind(marke, "<Button-1>", lambda e, n=name: self.beim_klick(n))
             c.tag_bind(marke, "<Enter>", lambda e: c.configure(cursor="hand2"))
             c.tag_bind(marke, "<Leave>", lambda e: c.configure(cursor=""))
+            # 🪪 Agent Card (wie bei A2A): kleines Kartensymbol oben rechts im Kasten
+            karte = f"card_{name}"
+            c.create_rectangle(x + bk - 26, y - hk + 3, x + bk - 3, y - hk + 21, fill="#e3f2fd",
+                               outline="#90caf9", tags=(karte,))
+            c.create_text(x + bk - 14, y - hk + 12, text="🪪", font=SCHRIFT_KLEIN, tags=(karte,))
+            c.tag_bind(karte, "<Button-1>", lambda e, n=name: self.karte_zeigen(n))
+            c.tag_bind(karte, "<Enter>", lambda e: c.configure(cursor="hand2"))
+            c.tag_bind(karte, "<Leave>", lambda e: c.configure(cursor=""))
 
         # Legende
         c.create_text(8, hoehe + 14, anchor="sw", font=SCHRIFT_KLEIN, fill=FARBEN["grau"],
-                      text="lila: Auftrag vom Menschen · orange: darf beauftragen (dick = läuft, gestrichelt = Ergebnis "
-                           "zurück) · grün: darf in die Datenbank · Klick auf einen Agenten: Auftrag an ihn bzw. sein Reiter")
+                      text="🪪 = Agent Card (wie bei A2A) · lila: Auftrag, Rückfrage, Freigabe · orange: darf beauftragen (dick = läuft, gestrichelt = Ergebnis "
+                           "zurück) · grün: darf in die Datenbank · Klick auf Agent: Auftrag an ihn bzw. sein Reiter")
 
 
 # ============================================================================
@@ -1033,7 +1079,8 @@ class HauptFenster:
         self.status = tk.Label(root, text="", anchor="w", font=SCHRIFT_KLEIN, fg=FARBEN["grau"],
                                bg=FARBEN["hintergrund"], padx=10)
         self.status.pack(side="bottom", fill="x", pady=(0, 4))
-        self.karte = TeamKarte(root, self._karte_klick)
+        self.karte = TeamKarte(root, self._karte_klick, self.agent_card_zeigen)
+        self.card_reiter = None
         self.karte.canvas.pack(fill="x", padx=10, pady=(0, 4))
         self.reiter = ttk.Notebook(root)
         self.reiter.pack(fill="both", expand=True, padx=10)
@@ -1312,6 +1359,13 @@ class HauptFenster:
             if agent in self.agenten:
                 self.agenten[agent].warten("⏳ wartet auf den Menschen (Hauptfenster)")
                 self.karte.setze(agent, "wartet")
+            self.karte.mensch_gefragt(agent, "❓ Rückfrage (frage_mensch)")
+            self.verlauf.kasten(
+                f"❓ Rückfrage von {agent} – über den Harness",
+                f"Das LLM von {agent} hat das Tool frage_mensch aufgerufen. Das ist KEIN MCP-Tool:\n"
+                f"Der Harness selbst hält die Agenten-Schleife von {agent} an und gibt die Frage an dich weiter.\n"
+                f"Deine Antwort schickt er als Ergebnis von frage_mensch zurück an das LLM von {agent}.",
+                art="mensch")
             # Reiter des Menschen anzeigen: Jetzt ist der Mensch dran, nicht das LLM
             self.reiter.select(self.mensch_reiter)
         self.mensch_rahmen.configure(highlightbackground=FARBEN["aktiv"], highlightcolor=FARBEN["aktiv"])
@@ -1346,6 +1400,8 @@ class HauptFenster:
             self.verlauf.blase("links", "👤 Mensch: Antwort auf die Rückfrage", text, "mensch")
             if self._beispiel_schritt("mensch"):
                 self._beispiel_weiter()
+            if self._warte_auf[1]:
+                self.karte.mensch_antwortet(self._warte_auf[1], "💬 Antwort (Ergebnis von frage_mensch)")
             self._warte_auf = None
             self._mensch_sperren()
             self._status("⚙ Der Harness gibt die Antwort an das LLM weiter …")
@@ -1361,6 +1417,7 @@ class HauptFenster:
         self.reiter.select(self.mensch_reiter)
         self._status("⚠ Der Harness fragt den Menschen um Erlaubnis …")
         self._freigabe_agent = agent
+        self.karte.mensch_gefragt(agent, "⚠ Freigabe? (add_grade)" if "add_grade" in beschreibung else "⚠ Freigabe?")
         self.freigabe_text.configure(text=f"⚠ FREIGABE NÖTIG (S2)\n{beschreibung}\nDieser Aufruf verändert Daten. Erlauben?")
         self.freigabe_grund.delete(0, "end")
         self.freigabe_rahmen.pack(fill="x", pady=4, before=self.mensch_hinweis)
@@ -1377,6 +1434,7 @@ class HauptFenster:
         if self._beispiel_schritt("freigabe"):
             self._beispiel_weiter()
         text = "Freigabe erteilt ✔" if erlaubt else f"Freigabe verweigert ✘ {grund}".strip()
+        self.karte.mensch_antwortet(self._freigabe_agent, "✔ erlaubt" if erlaubt else "✘ abgelehnt")
         self.verlauf.blase("links", "👤 Mensch: Freigabe (S2)", text, "mensch")
         self._status("⚙ Der Harness macht weiter …")
         self._antworten.put((erlaubt, grund))
@@ -1497,6 +1555,58 @@ class HauptFenster:
         self.karte.zurueck.clear()
         self.karte.ergebnis_an_mensch = True
         self.karte.setze(start, "fertig")
+
+    def agent_card_zeigen(self, agent: str):
+        """Klick auf 🪪 in der Team-Karte: die Agent Card (wie bei A2A) in einem eigenen Reiter."""
+        if self.card_reiter and self.card_reiter.winfo_exists():
+            self.reiter.forget(self.card_reiter)
+            self.card_reiter.destroy()
+        rahmen = tk.Frame(self.reiter)
+        self.reiter.add(rahmen, text=f"🪪 Agent Card: {agent}")
+        self.reiter.select(rahmen)
+        self.card_reiter = rahmen
+
+        d = lade_definition(agent)
+        karte = agent_card(d, self._beispiel_auftraege(agent))
+        text = tk.Text(rahmen, wrap="word", font=SCHRIFT, padx=16, pady=12, relief="flat")
+        rollbalken = tk.Scrollbar(rahmen, command=text.yview)
+        text.configure(yscrollcommand=rollbalken.set)
+        rollbalken.pack(side="right", fill="y")
+        text.pack(fill="both", expand=True)
+        text.tag_configure("h1", font=("Segoe UI", 15, "bold"), foreground=FARBEN["llm_rand"], spacing3=6)
+        text.tag_configure("h2", font=("Segoe UI", 11, "bold"), foreground=FARBEN["llm_rand"], spacing1=12, spacing3=4)
+        text.tag_configure("code", font=MONO, background="#eef3fb", lmargin1=12, lmargin2=12)
+        text.tag_configure("intern", font=MONO, background="#fff3e0", lmargin1=12, lmargin2=12)
+        text.tag_configure("hinweis", background="#fff8e1", lmargin1=8, lmargin2=8, spacing1=4, spacing3=4)
+        text.insert("end", f"🪪 Agent Card von {agent}\n", "h1")
+        text.insert("end", "Bei A2A (Agent2Agent) stellt sich jeder Agent mit so einer Visitenkarte vor, meist unter "
+                           "https://<server>/.well-known/agent-card.json. Andere Agenten lesen sie und wissen dann, "
+                           "WAS er kann und WIE man ihn erreicht.\n")
+        text.insert("end", "💡 Wir verwenden A2A nicht: Alle Agenten laufen im selben Harness. Diese Karte ist aus "
+                           f"definitionen/{agent}.md erzeugt (harness/agent_card.py), die URL ist ausgedacht. "
+                           "Bei uns übernimmt die Zeile »beschreibung« die Rolle der Agent Card.\n", "hinweis")
+        text.insert("end", "Das steht in der Agent Card (öffentlich)\n", "h2")
+        text.insert("end", json.dumps(karte, ensure_ascii=False, indent=2) + "\n", "code")
+        text.insert("end", "Das steht NICHT in der Agent Card (bleibt im Inneren)\n", "h2")
+        text.insert("end", "Ein anderer Agent erfährt weder den System-Prompt noch die Tools oder Rechte. "
+                           "Genau so sieht auch der koordinator von seinen Spezialisten nur Name und Beschreibung.\n")
+        text.insert("end", json.dumps(nicht_in_der_karte(d), ensure_ascii=False, indent=2) + "\n", "intern")
+        text.configure(state="disabled")
+        self._status(f"Agent Card von {agent} angezeigt (Reiter »🪪 Agent Card«).")
+
+    @staticmethod
+    def _beispiel_auftraege(agent: str) -> list[str]:
+        """Beispiel-Aufträge an diesen Agenten, aus beispiele.py (für das Feld skills[].examples)."""
+        auftraege = []
+        for b in BEISPIELE:
+            if b.agent == agent:
+                auftraege.append(b.auftrag)
+            for wer, _a, eingabe, _e in b.schritte:
+                if wer == "llm" and eingabe.startswith(f"tool delegiere_an_{agent} "):
+                    zerlegt = zerlege_llm_eingabe(eingabe)
+                    if zerlegt["art"] == "tool":
+                        auftraege.append(zerlegt["argumente"].get("auftrag", ""))
+        return [a for a in auftraege if a]
 
     def _karte_klick(self, agent: str):
         """Klick auf einen Agenten in der Team-Karte."""

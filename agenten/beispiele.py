@@ -43,10 +43,12 @@ NOTE_EINTRAGEN = Beispiel(
         # --- koordinator: Rückfrage ---
         ("llm", "koordinator",
          "tool frage_mensch {\"frage\": \"Soll die 2 als mündliche Note oder als Schulaufgabe eingetragen werden?\"}",
-         "Im Auftrag fehlt die Art der Note. Der koordinator fragt nach, statt zu raten."),
+         "Im Auftrag fehlt die Art der Note. Der koordinator fragt nach, statt zu raten. frage_mensch ist ein "
+         "Tool des HARNESS (kein MCP-Tool): Der Harness hält die Schleife an und gibt die Frage an den Menschen."),
         ("mensch", None,
          "mündlich",
-         "Rückfrage des koordinators: Der Mensch antwortet im Hauptfenster."),
+         "Der Harness zeigt dir die Rückfrage des koordinators (auf der Karte: lila Bogen). Deine Antwort "
+         "schickt er als Ergebnis von frage_mensch zurück an das LLM des koordinators."),
 
         # --- datenbank-analyst: Schülerin finden, Schnitt vorher ---
         ("llm", "koordinator",
