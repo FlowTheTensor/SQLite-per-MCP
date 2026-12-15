@@ -97,13 +97,31 @@ NOTE_EINTRAGEN = Beispiel(
          "Eingetragen: Note 2,0 (mündlich) für Marie Hartmann (10a, schueler_id 18) in Informatik (kurs_id 2).",
          "Endantwort des notenverwalters an den koordinator."),
 
-        # --- pruefer: neuen Schnitt unabhängig prüfen ---
+        # --- datenbank-analyst noch einmal: Schnitt nachher ---
+        ("llm", "koordinator",
+         "tool delegiere_an_datenbank-analyst {\"auftrag\": \"Ermittle den aktuellen Notenschnitt der Schülerin "
+         "Marie Hartmann (schueler_id 18) im Kurs Informatik der Klasse 10a (kurs_id 2): Anzahl Noten und Schnitt "
+         "auf zwei Stellen. Gib die SQL-Abfrage mit an.\"}",
+         "Die Note ist eingetragen. Den neuen Schnitt rechnet der koordinator NICHT selbst: Er hat keine Datenbank, "
+         "und jede Zahl soll aus einer Abfrage stammen. Also noch einmal an den datenbank-analyst."),
+        ("llm", "datenbank-analyst",
+         "tool query_database {\"query\": \"SELECT COUNT(*) AS anzahl, ROUND(AVG(note), 2) AS schnitt "
+         "FROM noten WHERE schueler_id = 18 AND kurs_id = 2\"}",
+         "Der datenbank-analyst ist NEU gestartet: Sein Fenster ist leer, er weiß nichts mehr vom ersten Auftrag. "
+         "Alles Nötige steht im neuen Auftrag."),
+        ("llm", "datenbank-analyst",
+         "Der aktuelle Notenschnitt von Marie Hartmann (schueler_id 18) in Informatik 10a (kurs_id 2) ist 2,23 "
+         "aus 3 Noten.\n"
+         "SQL: SELECT COUNT(*) AS anzahl, ROUND(AVG(note), 2) AS schnitt FROM noten WHERE schueler_id = 18 AND kurs_id = 2",
+         "Endantwort des Analysten an den koordinator."),
+
+        # --- pruefer: beide Zahlen unabhängig prüfen ---
         ("llm", "koordinator",
          "tool delegiere_an_pruefer {\"auftrag\": \"Prüfe mit eigenen Abfragen: Marie Hartmann (Klasse 10a) hatte "
-         "in Informatik vorher 2 Noten mit dem Schnitt 2,35. Jetzt wurde eine 2,0 (mündlich) eingetragen. "
-         "Stimmt es, dass sie jetzt 3 Noten mit dem Schnitt 2,23 hat?\"}",
-         "Der koordinator rechnet selbst: (2,35 · 2 + 2,0) / 3 = 2,23. Wichtige Zahlen lässt er aber immer "
-         "vom pruefer kontrollieren (Vier-Augen-Prinzip)."),
+         "in Informatik vorher 2 Noten mit dem Schnitt 2,35. Jetzt wurde eine 2,0 (mündlich) eingetragen, und sie "
+         "hat jetzt 3 Noten mit dem Schnitt 2,23. Stimmt das?\"}",
+         "Beide Zahlen kamen vom datenbank-analyst. Wichtige Zahlen lässt der koordinator trotzdem vom pruefer "
+         "kontrollieren (Vier-Augen-Prinzip)."),
         ("llm", "pruefer",
          "tool query_database {\"query\": \"SELECT GROUP_CONCAT(n.note, ' / ') AS noten, COUNT(*) AS anzahl, "
          "ROUND(AVG(n.note), 2) AS schnitt FROM noten n JOIN schueler s ON s.id = n.schueler_id "
@@ -122,7 +140,7 @@ NOTE_EINTRAGEN = Beispiel(
         ("llm", "koordinator",
          "Erledigt: Marie Hartmann (10a) hat in Informatik eine 2,0 als mündliche Note bekommen. Ihr Notenschnitt "
          "in Informatik ändert sich dadurch von 2,35 (2 Noten) auf 2,23 (3 Noten), er wird also um 0,12 besser.\n"
-         "Beteiligt: datenbank-analyst (Schülerin, Kurs und Schnitt vorher), notenverwalter (Note eingetragen "
+         "Beteiligt: datenbank-analyst (Schülerin, Kurs, Schnitt vorher und nachher), notenverwalter (Note eingetragen "
          "nach deiner Freigabe), pruefer (neuen Schnitt unabhängig bestätigt).",
          "Endantwort des koordinators an den Menschen, mit den Beiträgen des Teams."),
     ],

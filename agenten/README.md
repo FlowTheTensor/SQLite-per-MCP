@@ -78,13 +78,14 @@ Es gibt zwei Arten von Fenstern:
 
 Der **gelbe Rahmen** zeigt, wo gerade eine Eingabe erwartet wird. Bei einer Rückfrage kommt das Hauptfenster nach vorn. Freigaben (z. B. bei `add_grade`) erscheinen als Ja/Nein-Fenster.
 Der Knopf **❓ Hilfe** erklärt ausführlich mit Beispielen, wie man als LLM handelt. Ein Klick auf ein Beispiel übernimmt es ins LLM-Feld.
-**📘 Beispiel zum Durchklicken:** Beim Start ist im Hauptfenster unter **📘 Beispiel** schon *Team: Marie (10a) eine 2 in Informatik eintragen* ausgewählt (der Auftrag geht an den `koordinator`). In jedem Fenster steht dann die passende Eingabe (Auftrag, jede LLM-Antwort, die Antwort auf die Rückfrage), und ein blauer 📘-Hinweis erklärt, warum dieser Schritt so aussieht. Du drückst nur Enter, bei der Freigabe klickst du auf *Ja*. Der Ablauf in 17 Schritten:
+**📘 Beispiel zum Durchklicken:** Beim Start ist im Hauptfenster unter **📘 Beispiel** schon *Team: Marie (10a) eine 2 in Informatik eintragen* ausgewählt (der Auftrag geht an den `koordinator`). In jedem Fenster steht dann die passende Eingabe (Auftrag, jede LLM-Antwort, die Antwort auf die Rückfrage), und ein blauer 📘-Hinweis erklärt, warum dieser Schritt so aussieht. Du drückst nur Enter, bei der Freigabe klickst du auf *Ja*. Der Ablauf in 20 Schritten:
 
 1. **koordinator** fragt nach, ob die 2 mündlich oder eine Schulaufgabe ist (Rückfrage an den Menschen).
 2. **datenbank-analyst** findet Marie Hartmann (id 18), den Kurs Informatik 10a (id 2) und ihren Schnitt vorher: 2,35.
 3. **notenverwalter** prüft die ids selbst nach und trägt die 2,0 ein, erst nach der Freigabe durch den Menschen.
-4. **pruefer** sucht selbst über Name, Klasse und Fach und bestätigt den neuen Schnitt: 2,23.
-5. **koordinator** gibt das Ergebnis an den Menschen und nennt, wer was beigetragen hat.
+4. **datenbank-analyst** wird noch einmal beauftragt (mit leerem Gedächtnis) und ermittelt den neuen Schnitt per AVG: 2,23. Der koordinator rechnet nicht selbst, jede Zahl kommt aus einer Abfrage.
+5. **pruefer** sucht selbst über Name, Klasse und Fach und bestätigt beide Werte.
+6. **koordinator** gibt das Ergebnis an den Menschen und nennt, wer was beigetragen hat.
 
 Die Beispiele stehen in [beispiele.py](beispiele.py), weitere lassen sich dort ergänzen. Vorher die Datenbank mit `python create_database.py` zurücksetzen, sonst stimmen die Zahlen nicht.
 
@@ -165,7 +166,7 @@ Nach jedem Lauf speichert der Harness zusätzlich den **Weg durch die Agenten-Sc
 ```mermaid
 flowchart TD
     k1(["👤 Auftrag:<br/>Trage Marie aus der 10a eine 2 in Informatik ein und berechne, wie sich ihr Notenschnitt …"]):::mensch
-    k30(["✅ Ergebnis an den Menschen"]):::mensch
+    k36(["✅ Ergebnis an den Menschen"]):::mensch
     subgraph a1["🤖 datenbank‑analyst"]
         k5(["📨 Auftrag von koordinator:<br/>Finde in der Schul-Datenbank die Schülerin Marie aus der Klasse 10a (id, Vor- und …"]):::agent
         k6["🧠 LLM von datenbank-analyst<br/>Schritt 1"]:::llm
@@ -189,14 +190,22 @@ flowchart TD
         k22(["📤 Endantwort<br/>an koordinator"]):::agent
     end
     style a2 fill:#fffbeb,stroke:#ca8a04
-    subgraph a3["🤖 pruefer"]
-        k24(["📨 Auftrag von koordinator:<br/>Prüfe mit eigenen Abfragen: Marie Hartmann (Klasse 10a) hatte in Informatik vorher 2 …"]):::agent
-        k25["🧠 LLM von pruefer<br/>Schritt 1"]:::llm
-        k26["🔧 query_database<br/>SELECT GROUP_CONCAT(n.note, ' / ') AS noten, COUNT(*) AS anzahl, ROUND(AVG(n.note), 2) AS …"]:::mcp
-        k27["🧠 LLM von pruefer<br/>Schritt 2"]:::llm
+    subgraph a3["🤖 datenbank‑analyst"]
+        k24(["📨 Auftrag von koordinator:<br/>Ermittle den aktuellen Notenschnitt der Schülerin Marie Hartmann (schueler_id 18) im Kurs …"]):::agent
+        k25["🧠 LLM von datenbank-analyst<br/>Schritt 1"]:::llm
+        k26["🔧 query_database<br/>SELECT COUNT(*) AS anzahl, ROUND(AVG(note), 2) AS schnitt FROM noten WHERE schueler_id = …"]:::mcp
+        k27["🧠 LLM von datenbank-analyst<br/>Schritt 2"]:::llm
         k28(["📤 Endantwort<br/>an koordinator"]):::agent
     end
     style a3 fill:#fffbeb,stroke:#ca8a04
+    subgraph a4["🤖 pruefer"]
+        k30(["📨 Auftrag von koordinator:<br/>Prüfe mit eigenen Abfragen: Marie Hartmann (Klasse 10a) hatte in Informatik vorher 2 …"]):::agent
+        k31["🧠 LLM von pruefer<br/>Schritt 1"]:::llm
+        k32["🔧 query_database<br/>SELECT GROUP_CONCAT(n.note, ' / ') AS noten, COUNT(*) AS anzahl, ROUND(AVG(n.note), 2) AS …"]:::mcp
+        k33["🧠 LLM von pruefer<br/>Schritt 2"]:::llm
+        k34(["📤 Endantwort<br/>an koordinator"]):::agent
+    end
+    style a4 fill:#fffbeb,stroke:#ca8a04
     subgraph a0["🤖 koordinator"]
         k2["🧠 LLM von koordinator<br/>Schritt 1"]:::llm
         k3(["👤 Rückfrage:<br/>Soll die 2 als mündliche Note oder als Schulaufgabe eingetragen werden?"]):::mensch
@@ -204,6 +213,7 @@ flowchart TD
         k14["🧠 LLM von koordinator<br/>Schritt 3"]:::llm
         k23["🧠 LLM von koordinator<br/>Schritt 4"]:::llm
         k29["🧠 LLM von koordinator<br/>Schritt 5"]:::llm
+        k35["🧠 LLM von koordinator<br/>Schritt 6"]:::llm
     end
     style a0 fill:#fffbeb,stroke:#ca8a04
     k1 --> k2
@@ -237,9 +247,16 @@ flowchart TD
     k27 --> k28
     k28 -.->|↩ Ergebnis| k29
     k23 ~~~ k29
-    k29 --> k30
-    linkStyle 3,14,24 stroke:#ea580c,stroke-width:3px
-    linkStyle 12,22,29 stroke:#ea580c,stroke-width:3px,stroke-dasharray:8 5
+    k29 ==>|📨 delegiert| k30
+    k30 --> k31
+    k31 --> k32
+    k32 --> k33
+    k33 --> k34
+    k34 -.->|↩ Ergebnis| k35
+    k29 ~~~ k35
+    k35 --> k36
+    linkStyle 3,14,24,31 stroke:#ea580c,stroke-width:3px
+    linkStyle 12,22,29,36 stroke:#ea580c,stroke-width:3px,stroke-dasharray:8 5
     classDef llm fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
     classDef mcp fill:#dcfce7,stroke:#16a34a,color:#14532d
     classDef mensch fill:#fae8ff,stroke:#c026d3,color:#701a75
@@ -247,7 +264,7 @@ flowchart TD
     classDef agent fill:#fef9c3,stroke:#ca8a04,color:#713f12
 ```
 
-Das Diagramm zeigt das Beispiel »Team: Marie (10a) eine 2 in Informatik eintragen« (siehe oben): Der koordinator fragt nach der Art der Note, der datenbank-analyst findet Marie und ihren Schnitt, der notenverwalter trägt die Note nach Freigabe ein, der pruefer bestätigt den neuen Schnitt (2,35 → 2,23).
+Das Diagramm zeigt das Beispiel »Team: Marie (10a) eine 2 in Informatik eintragen« (siehe oben): Der koordinator fragt nach der Art der Note, der datenbank-analyst findet Marie und ihren Schnitt, der notenverwalter trägt die Note nach Freigabe ein, der datenbank-analyst ermittelt den neuen Schnitt, der pruefer bestätigt beides (2,35 → 2,23).
 
 Die Farben entsprechen den Etiketten in der Konsole. Jeder Agent bekommt einen eigenen Kasten, und jeder hat sein **eigenes LLM** (🧠 *LLM von …*) mit eigenem Kontext. Der Auftraggeber steht links, seine Schritte laufen von oben nach unten. Wege zwischen den Agenten sind orange: dick für *📨 delegiert*, gestrichelt für *↩ Ergebnis* zurück zum Auftraggeber.
 Rote Kästen zeigen, wo der Harness eingegriffen hat (blockiertes Tool, Schrittlimit).
