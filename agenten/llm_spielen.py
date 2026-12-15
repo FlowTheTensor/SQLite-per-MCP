@@ -204,8 +204,8 @@ HILFE = [
              "Nachlesen offen (✔ fertig).\n"
              "  5. Als koordinator delegierst du weiter (z. B. an pruefer) oder gibst die Endantwort an den Menschen.\n\n"
              "Wird ein Agent ein zweites Mal beauftragt, wird sein Reiter geleert: Er hat ein neues, leeres "
-             "Gedächtnis.\nDie »Kette« oben im Reiter des Agenten zeigt, wer wen beauftragt hat, z. B.  "
-             "koordinator → datenbank-analyst"),
+             "Gedächtnis.\nJeder Agent hat eine eigene Farbe: auf der Team-Karte oben, an seinem Reiter und bei seinen "
+             "Meldungen im Verlauf."),
     ("hinweis", "Genau so arbeitet der Harness mit einem echten LLM: Für jeden Agenten baut er einen eigenen "
                 "Kontext (System-Prompt, Tools, Verlauf) – das sind hier die getrennten Reiter. Das LLM selbst "
                 "»weiß« nicht, dass es gerade die Rolle gewechselt hat; es bekommt einfach einen anderen Kontext."),
@@ -375,14 +375,18 @@ class FensterProtokoll(Protokoll):
     def __init__(self, haupt: "HauptFenster"):
         super().__init__(ausfuehrlich=True)
         self.haupt = haupt
+        self.agent_auf_tiefe = {}   # tiefe -> Name des Agenten, der auf dieser Ebene läuft
 
     def schreibe(self, wer, text, tiefe=0, daten=None, nur_datei=False):
         super().schreibe(wer, text, tiefe, daten, nur_datei)
         if nur_datei or wer == "MENSCH":
             return
+        treffer = re.match(r"▶ Agent '([^']+)' startet", str(text))
+        if treffer:
+            self.agent_auf_tiefe[tiefe] = treffer.group(1)
         if wer == "HARNESS" and not self.haupt.harness_zeilen_zeigen:
             return
-        self.haupt.im_fenster(self.haupt.verlauf.notiz, wer, str(text), tiefe)
+        self.haupt.im_fenster(self.haupt.verlauf.notiz, wer, str(text), tiefe, self.agent_auf_tiefe.get(tiefe))
 
 
 # ============================================================================
@@ -410,8 +414,23 @@ FARBEN = {
     "fehler": "#c62828",
     "grau": "#757575",
 }
-# Jeder Agenten-Reiter bekommt eine eigene Farbe für Kopfzeile und Rahmen
-AGENTEN_FARBEN = ["#1565c0", "#6a1b9a", "#00838f", "#ad1457", "#5d4037", "#2e7d32"]
+# Jeder Agent hat eine FESTE Farbe: auf der Team-Karte, an seinem Reiter und im Verlauf.
+# Bewusst kein Lila (Mensch), Grün (MCP), Orange (Delegation), Gelb (dran) und Blau (LLM).
+AGENTEN_FARBEN = ["#00838f", "#c2185b", "#3949ab", "#6d4c41", "#827717", "#455a64"]
+
+
+def agent_farbe(name: str | None) -> str | None:
+    """Feste Farbe eines Agenten (Reihenfolge wie im Ordner definitionen/). None, wenn kein Agent."""
+    namen = alle_definitionen()
+    if name not in namen:
+        return None
+    return AGENTEN_FARBEN[namen.index(name) % len(AGENTEN_FARBEN)]
+
+
+def hell(farbe: str, anteil: float = 0.88) -> str:
+    """Helle Variante einer Farbe (für Hintergründe): mit Weiß gemischt."""
+    r, g, b = (int(farbe[i:i + 2], 16) for i in (1, 3, 5))
+    return "#%02x%02x%02x" % tuple(round(c + (255 - c) * anteil) for c in (r, g, b))
 
 SCHRIFT = ("Segoe UI", 10)
 SCHRIFT_FETT = ("Segoe UI", 10, "bold")
@@ -442,13 +461,16 @@ class Verlauf:
         self.blasen: list[tk.Label] = []   # Texte, die sich an die Breite anpassen (62 %)
         self.notizen: list[tk.Label] = []  # graue Zeilen (fast volle Breite)
 
-    def blase(self, seite: str, titel: str, text: str, art: str, mono: bool = False):
-        """Eine Sprechblase links oder rechts. art bestimmt die Farbe (siehe FARBEN)."""
-        rahmen = tk.Frame(self.text, bg=FARBEN[art], highlightthickness=2,
-                          highlightbackground=FARBEN[f"{art}_rand"], padx=10, pady=6)
-        tk.Label(rahmen, text=titel, font=SCHRIFT_FETT, fg=FARBEN[f"{art}_rand"], bg=FARBEN[art],
+    def blase(self, seite: str, titel: str, text: str, art: str, mono: bool = False, farbe: str | None = None):
+        """Eine Sprechblase links oder rechts. art bestimmt die Farbe (siehe FARBEN),
+        farbe (optional) ist die Farbe eines Agenten: dann Rahmen und Titel in seiner Farbe."""
+        rand = farbe or FARBEN[f"{art}_rand"]
+        grund = hell(farbe, 0.9) if farbe else FARBEN[art]
+        rahmen = tk.Frame(self.text, bg=grund, highlightthickness=2,
+                          highlightbackground=rand, padx=10, pady=6)
+        tk.Label(rahmen, text=titel, font=SCHRIFT_FETT, fg=rand, bg=grund,
                  anchor="w").pack(anchor="w")
-        inhalt = tk.Label(rahmen, text=text, font=MONO if mono else SCHRIFT, bg=FARBEN[art],
+        inhalt = tk.Label(rahmen, text=text, font=MONO if mono else SCHRIFT, bg=grund,
                           justify="left", anchor="w", wraplength=self._blasen_breite())
         inhalt.pack(anchor="w")
         self.blasen.append(inhalt)
@@ -456,25 +478,41 @@ class Verlauf:
             w.bind("<Double-Button-1>", lambda e, t=text: self._kopieren(t))  # Doppelklick kopiert
         self._einfuegen(rahmen, seite, (rahmen, inhalt))
 
-    def notiz(self, wer: str, text: str, tiefe: int = 0):
-        """Eine kleine graue Zeile in der Mitte: Was macht der Harness gerade?"""
+    def notiz(self, wer: str, text: str, tiefe: int = 0, agent: str | None = None):
+        """Eine kleine Zeile in der Mitte: Was macht der Harness gerade?
+        agent: für welchen Agenten die Zeile ist – davor steht sein Name in seiner Farbe."""
         farbe = {"FEHLER": FARBEN["fehler"], "AGENT": "#b07d00", "MCP": FARBEN["tool_rand"],
                  "LLM": FARBEN["llm_rand"]}.get(wer, FARBEN["grau"])
         einzeilig = " ".join(text.split())  # mehrzeilige Ergebnisse (JSON) zu einer Zeile zusammenziehen
         if len(einzeilig) > 160:
             einzeilig = einzeilig[:160] + " …"
-        label = tk.Label(self.text, text=f"{'│ ' * tiefe}[{wer}] {einzeilig}", font=SCHRIFT_KLEIN, fg=farbe,
-                         bg=FARBEN["chat"], wraplength=self._notiz_breite())
+        zeile = tk.Frame(self.text, bg=FARBEN["chat"])
+        teile = [zeile]
+        a_farbe = agent_farbe(agent)
+        if a_farbe:
+            marke = tk.Label(zeile, text=f"{'│ ' * tiefe}▌{agent}", font=("Segoe UI", 9, "bold"), fg=a_farbe,
+                             bg=FARBEN["chat"])
+            marke.pack(side="left", anchor="n")
+            teile.append(marke)
+            vorne = ""
+        else:
+            vorne = "│ " * tiefe
+        label = tk.Label(zeile, text=f"{vorne}[{wer}] {einzeilig}", font=SCHRIFT_KLEIN, fg=farbe,
+                         bg=FARBEN["chat"], wraplength=self._notiz_breite(), justify="left")
+        label.pack(side="left")
+        teile.append(label)
         self.notizen.append(label)
-        self._einfuegen(label, "mitte", (label,), abstand=False)
+        self._einfuegen(zeile, "links", tuple(teile), abstand=False)  # links: Einrückung zeigt die Ebene
 
-    def kasten(self, titel: str, text: str, art: str = "wechsel"):
-        """Ein auffälliger Kasten in der Mitte."""
-        rahmen = tk.Frame(self.text, bg=FARBEN[art], highlightthickness=3,
-                          highlightbackground=FARBEN[f"{art}_rand"], padx=14, pady=8)
-        tk.Label(rahmen, text=titel, font=("Segoe UI", 11, "bold"), fg=FARBEN[f"{art}_rand"],
-                 bg=FARBEN[art]).pack()
-        inhalt = tk.Label(rahmen, text=text, font=SCHRIFT, bg=FARBEN[art], justify="center",
+    def kasten(self, titel: str, text: str, art: str = "wechsel", farbe: str | None = None):
+        """Ein auffälliger Kasten in der Mitte. farbe (optional): Farbe des Agenten, um den es geht."""
+        rand = farbe or FARBEN[f"{art}_rand"]
+        grund = hell(farbe) if farbe else FARBEN[art]
+        rahmen = tk.Frame(self.text, bg=grund, highlightthickness=3,
+                          highlightbackground=rand, padx=14, pady=8)
+        tk.Label(rahmen, text=titel, font=("Segoe UI", 11, "bold"), fg=rand,
+                 bg=grund).pack()
+        inhalt = tk.Label(rahmen, text=text, font=SCHRIFT, bg=grund, justify="center",
                           wraplength=self._blasen_breite())
         inhalt.pack()
         self.blasen.append(inhalt)
@@ -553,7 +591,7 @@ class AgentFenster:
     def __init__(self, haupt: "HauptFenster", name: str, nummer: int):
         self.haupt = haupt
         self.name = name
-        self.farbe = AGENTEN_FARBEN[nummer % len(AGENTEN_FARBEN)]
+        self.farbe = agent_farbe(name) or AGENTEN_FARBEN[nummer % len(AGENTEN_FARBEN)]
         self.tools: list[dict] = []
         self.tool_namen: set[str] = set()
         self.erster_auftrag_gezeigt = False
@@ -581,9 +619,6 @@ class AgentFenster:
                  fg=FARBEN["llm_rand"], bg=FARBEN["hintergrund"]).pack(side="left")
         self.status = tk.Label(kopf, text="", font=SCHRIFT_FETT, bg=FARBEN["hintergrund"])
         self.status.pack(side="right", padx=10)
-        self.kette_label = tk.Label(eltern, text="", font=SCHRIFT, fg=FARBEN["wechsel_rand"],
-                                    bg=FARBEN["hintergrund"], anchor="w", padx=10)
-        self.kette_label.pack(fill="x")
 
     def _mitte_bauen(self, eltern):
         mitte = tk.PanedWindow(eltern, orient="horizontal", sashwidth=6, bg=FARBEN["hintergrund"])
@@ -654,8 +689,6 @@ class AgentFenster:
 
     # --- Anzeige (aufgerufen vom HauptFenster) ---
     def kontext_zeigen(self, system: str, tools: list, aufruf: int, kette: list):
-        self.kette_label.configure(text=("Kette: " + "  →  ".join(kette)) if len(kette) > 1
-                                   else "direkt vom Menschen beauftragt")
         self.kontext_titel.configure(text=f"LLM-Aufruf Nr. {aufruf} für {self.name}")
         self.system_text.configure(state="normal")
         self.system_text.delete("1.0", "end")
@@ -688,19 +721,22 @@ class AgentFenster:
                 von = kette[-2] if len(kette) > 1 else "dem Menschen"
                 if erster_auftrag_vom_menschen:
                     von = "dem Menschen"
-                self.verlauf.blase("links", f"📨 Auftrag von {von} an {self.name}", n["content"], "auftrag")
+                self.verlauf.blase("links", f"📨 Auftrag von {von} an {self.name}", n["content"], "auftrag",
+                                   farbe=agent_farbe(von))
             elif n["role"] == "tool":
                 text = n["content"]
                 if len(text) > 3000:
                     text = text[:3000] + "\n… (gekürzt – das vollständige Ergebnis steht im Protokoll)"
                 name = n["name"]
+                farbe = None
                 if name.startswith("delegiere_an_"):
                     titel = f"🔧 Harness: Antwort von {name.removeprefix('delegiere_an_')} (Ergebnis von {name})"
+                    farbe = agent_farbe(name.removeprefix("delegiere_an_"))
                 elif name == "frage_mensch":
                     titel = "🔧 Harness: Antwort des Menschen (Ergebnis von frage_mensch)"
                 else:
                     titel = f"🔧 Harness: Ergebnis von {name}"
-                self.verlauf.blase("links", titel, text, "tool", mono=True)
+                self.verlauf.blase("links", titel, text, "tool", mono=True, farbe=farbe)
             # role "assistant" = deine eigenen Antworten -> stehen schon rechts im Chat
 
     def dran(self):
@@ -772,7 +808,7 @@ class AgentFenster:
             if zerlegt["argumente"]:
                 anzeige += " " + json.dumps(zerlegt["argumente"], ensure_ascii=False)
             self.verlauf.blase("rechts", f"🤖 Du als {self.name}: Tool-Wunsch an den Harness", anzeige, "llm",
-                               mono=True)
+                               mono=True, farbe=self.farbe)
             self.warten("⚙ Der Harness bearbeitet deinen Tool-Wunsch …")
             if zerlegt["name"] == "frage_mensch":
                 self.verlauf.kasten("❓ Rückfrage an den Menschen",
@@ -780,7 +816,7 @@ class AgentFenster:
                                     "Der Harness hält deine Schleife an und fragt den Menschen (Reiter »Mensch«).\n"
                                     "Seine Antwort kommt gleich hier als Tool-Ergebnis zurück.")
         else:
-            self.verlauf.blase("rechts", f"🤖 Du als {self.name}: Endantwort", text, "llm")
+            self.verlauf.blase("rechts", f"🤖 Du als {self.name}: Endantwort", text, "llm", farbe=self.farbe)
             self.warten("✔ fertig – Endantwort abgegeben")
         self.haupt.llm_hat_geantwortet(text)
 
@@ -1010,16 +1046,21 @@ class TeamKarte:
         for name, d in self.definitionen.items():
             x, y = pos[name]
             fuellung, rand, zeichen = self.ZUSTAND[self.zustand.get(name, "")]
-            dicke = 4 if self.zustand.get(name) == "dran" else 2 if name == self.start else 1.5
+            eigen = agent_farbe(name) or rand           # feste Farbe des Agenten
+            dicke = 4 if self.zustand.get(name) == "dran" else 2.5
             marke = f"kasten_{name}"
-            c.create_rectangle(x - bk, y - hk, x + bk, y + hk, fill=fuellung, outline=rand, width=dicke,
+            if self.zustand.get(name) == "dran":           # gelber Schein außen: »gerade dran«
+                c.create_rectangle(x - bk - 5, y - hk - 5, x + bk + 5, y + hk + 5, outline=rand, width=3,
+                                   tags=(marke,))
+            c.create_rectangle(x - bk, y - hk, x + bk, y + hk, fill=fuellung, outline=eigen, width=dicke,
                                tags=(marke,))
+            c.create_rectangle(x - bk, y - hk, x - bk + 7, y + hk, fill=eigen, outline=eigen, tags=(marke,))
             zeile2 = "🧠 eigenes LLM"
             if d.tools_mit_freigabe:
                 zeile2 += "  ✍ mit Freigabe"
             elif not d.tools and not d.delegiert_an:
                 zeile2 += "  · keine Tools"
-            c.create_text(x - 10, y - 9, text=f"🤖 {name}", font=SCHRIFT_FETT, tags=(marke,))
+            c.create_text(x - 6, y - 9, text=f"🤖 {name}", font=SCHRIFT_FETT, fill=eigen, tags=(marke,))
             c.create_text(x, y + 10, text=zeichen or zeile2, font=SCHRIFT_KLEIN,
                           fill=rand if zeichen else FARBEN["grau"], tags=(marke,))
             c.tag_bind(marke, "<Button-1>", lambda e, n=name: self.beim_klick(n))
@@ -1036,8 +1077,9 @@ class TeamKarte:
 
         # Legende
         c.create_text(8, hoehe + 14, anchor="sw", font=SCHRIFT_KLEIN, fill=FARBEN["grau"],
-                      text="🪪 = Agent Card (wie bei A2A) · lila: Auftrag, Rückfrage, Freigabe · orange: darf beauftragen (dick = läuft, gestrichelt = Ergebnis "
-                           "zurück) · grün: darf in die Datenbank · Klick auf Agent: Auftrag an ihn bzw. sein Reiter")
+                      text="Farbe = Agent (auch in Reitern und Verlauf) · 🪪 Agent Card (A2A) · lila: Mensch · "
+                           "orange: darf beauftragen (dick = läuft, gestrichelt = Ergebnis zurück) · grün: darf in die DB · "
+                           "Klick auf Agent: sein Reiter")
 
 
 # ============================================================================
@@ -1313,28 +1355,32 @@ class HauptFenster:
         if art == "hin":
             self.agenten[vorher].warten(f"⏳ wartet auf {agent}")
             self.agenten[vorher].verlauf.kasten(
-                f"⏳ Du hast an {agent} delegiert",
+                f"⏳ Du hast an {agent} delegiert", farbe=agent_farbe(agent), text=
                 f"Der Harness hat {agent} gestartet – mit eigenem Reiter und eigenem LLM.\n"
                 f"Dieser Reiter wartet, bis {agent} fertig ist. Dann geht es hier weiter.")
             self.verlauf.kasten(f"🔀 Harness startet {agent}",
-                                f"Auftrag von {vorher}. {agent} bekommt einen eigenen Reiter mit eigenem Kontext.\n"
-                                f"Kette: {'  →  '.join(kette)}")
+                                f"Auftrag von {vorher}. {agent} bekommt einen eigenen Reiter mit eigenem Kontext.",
+                                farbe=agent_farbe(agent))
         elif art == "neu":
             if vorher in self.agenten and vorher != agent:
                 self.agenten[vorher].warten(f"⏳ wartet auf {agent}")
             fenster.neu_starten()
             self.verlauf.kasten(f"🔀 Harness startet {agent} NEU",
                                 f"Auftrag von {kette[-2] if len(kette) > 1 else 'dem Menschen'}. "
-                                f"Sein Reiter wird geleert: neues Gedächtnis.")
+                                f"Sein Reiter wird geleert: neues Gedächtnis.", farbe=agent_farbe(agent))
         elif art == "zurueck":
             if vorher in self.agenten:
                 self.agenten[vorher].warten("✔ fertig – Endantwort abgegeben")
             fenster.verlauf.kasten(f"🔙 Zurück bei {agent}",
-                                   f"{vorher} ist fertig. Seine Endantwort steht gleich unten als Tool-Ergebnis.")
-            self.verlauf.kasten(f"🔙 {vorher} ist fertig – zurück zu {agent}", f"Kette: {'  →  '.join(kette)}")
+                                   f"{vorher} ist fertig. Seine Endantwort steht gleich unten als Tool-Ergebnis.",
+                                   farbe=agent_farbe(vorher))
+            self.verlauf.kasten(f"🔙 {vorher} ist fertig – zurück zu {agent}",
+                                f"Die Endantwort von {vorher} geht als Tool-Ergebnis an {agent}.",
+                                farbe=agent_farbe(vorher))
         elif art == "start":
             self.verlauf.kasten(f"▶ Harness startet {agent}",
-                                f"{agent} bekommt einen eigenen Reiter. Dort spielst du sein LLM.")
+                                f"{agent} bekommt einen eigenen Reiter. Dort spielst du sein LLM.",
+                                farbe=agent_farbe(agent))
 
         fenster.kontext_zeigen(system, tools, aufruf, kette)
         fenster.nachrichten_zeigen(neue_nachrichten, kette, erster_auftrag_vom_menschen=(art == "start"))
