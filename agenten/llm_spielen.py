@@ -235,7 +235,8 @@ HILFE = [
              "  Klick auf ein Beispiel hier in der Hilfe  → landet im LLM-Feld des Agenten, der dran ist\n"
              "  Team-Karte        Klick auf einen Agenten: vor dem Lauf Auftrag an ihn, im Lauf sein Reiter\n"
              "  ⏹ Abbrechen       stoppt den Lauf – wie Strg+C im Terminal, Schnittstelle S4\n"
-             "  ⏻ Beenden         schließt das ganze Programm – auch mitten im Lauf\n"
+             "  ⏻ Beenden         schließt das ganze Programm – auch mitten im Lauf – und setzt die Noten\n"
+             "                    in schule.db auf den Ausgangsstand zurück (eingetragene Noten sind dann weg)\n"
              "  Im Terminal läuft das ausführliche Protokoll des Harness mit."),
 ]
 
@@ -1589,7 +1590,7 @@ class HauptFenster:
         self.beispiel_hinweis.configure(text="")
         if self.beispiel and self.beispiel_nr >= len(self.beispiel.schritte):
             self.beispiel_hinweis.configure(text="📘 Beispiel durchgeklickt. Schau dir mit 🗺 Weg anzeigen den Weg "
-                                                 "an. Zurücksetzen der Datenbank: python create_database.py")
+                                                 "an. Beim Beenden werden die Noten automatisch zurückgesetzt.")
 
     # ------------------------------------------------------------------
     # Knöpfe oben
@@ -1766,6 +1767,34 @@ class HauptFenster:
 # ============================================================================
 # 8. Start
 # ============================================================================
+def noten_zuruecksetzen():
+    """Setzt beim Beenden die Tabelle noten in schule.db auf den Ausgangsstand zurück.
+
+    So stimmen die Zahlen im Beispiel (Marie: 2,35 -> 2,23) auch beim nächsten Start wieder.
+    Die festen Noten kommen aus create_database.py. Bewusst nur die Tabelle noten und kein
+    Löschen der Datei: Unter Windows kann der MCP-Server die Datei noch kurz geöffnet haben.
+    """
+    import importlib.util
+    import sqlite3
+    pfad = Path(__file__).resolve().parent.parent / "create_database.py"
+    try:
+        spec = importlib.util.spec_from_file_location("create_database", pfad)
+        cd = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(cd)
+        if not cd.DB_PATH.exists():
+            return
+        with sqlite3.connect(cd.DB_PATH, timeout=10) as conn:
+            conn.execute("DELETE FROM noten")
+            conn.executemany(
+                "INSERT INTO noten (id, schueler_id, kurs_id, note, datum, art) VALUES (?, ?, ?, ?, ?, ?)",
+                cd.NOTEN)
+            conn.execute("UPDATE sqlite_sequence SET seq = ? WHERE name = 'noten'", (max(n[0] for n in cd.NOTEN),))
+        print(f"✓ Noten in {cd.DB_PATH.name} zurückgesetzt ({len(cd.NOTEN)} Noten, Ausgangsstand).")
+    except Exception as fehler:
+        print(f"⚠ Noten konnten nicht zurückgesetzt werden ({fehler}). "
+              f"Von Hand: python create_database.py")
+
+
 def main():
     parser = argparse.ArgumentParser(description="Du spielst das LLM – in Chat-Fenstern")
     parser.add_argument("auftrag", nargs="?", help="Auftrag an den Agenten (sonst im Fenster eintippen)")
@@ -1778,6 +1807,8 @@ def main():
                         help="Vorgefertigtes Beispiel vorauswählen: 0 = keines, "
                              + ", ".join(f"{i} = {b.titel}" for i, b in enumerate(BEISPIELE, 1))
                              + ". Ohne Auftrag und ohne --agent ist Beispiel 1 vorausgewählt.")
+    parser.add_argument("--noten-behalten", action="store_true",
+                        help="Eingetragene Noten beim Beenden NICHT zurücksetzen")
     args = parser.parse_args()
 
     # Beim normalen Start (ohne Auftrag, ohne --agent) gleich das erste Beispiel anbieten
@@ -1792,7 +1823,12 @@ def main():
 
     root = tk.Tk()
     HauptFenster(root, args.agent, args.auftrag, args.alles_erlauben, args.beispiel)
-    root.mainloop()
+    try:
+        root.mainloop()
+    finally:
+        # Beenden (Knopf oder Fenster schließen): Noten auf den Ausgangsstand zurücksetzen
+        if not args.noten_behalten:
+            noten_zuruecksetzen()
 
 
 if __name__ == "__main__":

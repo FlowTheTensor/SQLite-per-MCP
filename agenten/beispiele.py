@@ -13,7 +13,7 @@ Ein Schritt ist ein Tupel (wer, agent, eingabe, erklaerung):
           "freigabe"  der Mensch klickt bei der Freigabe auf »✔ Erlauben« (keine Eingabe)
 
 Die Zahlen in den Endantworten passen zur frisch erzeugten Datenbank
-(python create_database.py). Wer schon Noten eingetragen hat, setzt sie vorher zurück.
+(python create_database.py). llm_spielen.py setzt die Noten beim Beenden automatisch zurück.
 """
 
 from dataclasses import dataclass

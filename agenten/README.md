@@ -95,7 +95,7 @@ Der Knopf **❓ Hilfe** öffnet den Hilfe-Reiter und erklärt ausführlich mit B
 5. **pruefer** sucht selbst über Name, Klasse und Fach und bestätigt beide Werte.
 6. **koordinator** gibt das Ergebnis an den Menschen und nennt, wer was beigetragen hat.
 
-Die Beispiele stehen in [beispiele.py](beispiele.py), weitere lassen sich dort ergänzen. Vorher die Datenbank mit `python create_database.py` zurücksetzen, sonst stimmen die Zahlen nicht.
+Die Beispiele stehen in [beispiele.py](beispiele.py), weitere lassen sich dort ergänzen. Beim Beenden setzt `llm_spielen.py` die Noten in `schule.db` automatisch auf den Ausgangsstand zurück, damit die Zahlen beim nächsten Mal wieder stimmen (abschalten mit `--noten-behalten`).
 
 Im Terminal läuft das gewohnte Protokoll mit. Es ist derselbe Harness wie bei `agent.py`, nur das Gehirn (`FensterLLM`) und der Mensch (`FensterMensch`) sind ausgetauscht.
 
@@ -309,4 +309,4 @@ agenten/
 - **Kosten mit der API:** Ein Lauf des Einzelagenten kostet mit `claude-haiku-5-5` Bruchteile eines Cents bis wenige Cent; das Team ein Mehrfaches (siehe Token-Tabelle am Ende jedes Laufs). Ein Ausgabenlimit in der Anthropic-Konsole ist empfehlenswert.
 - **Datenschutz:** Die Datenbank enthält ausschließlich erfundene Daten. Bei `--modell anthropic` werden Abfrageergebnisse an den Anbieter übertragen – mit echten Schülerdaten wäre das nicht zulässig. Guter Gesprächsanlass!
 - **Kein A2A – mit Absicht:** Das Protokoll A2A (*Agent2Agent*) verbindet Agenten, die verschiedenen Besitzern gehören und als eigene Server laufen. Hier gehören alle Agenten demselben Besitzer und laufen in **einem** Harness. Delegation ist deshalb ein einfacher Funktionsaufruf, und der ganze Ablauf bleibt im Protokoll sichtbar. Ausführlich in [Kapitel 4](../docs/agenten/04_multiagenten.md#und-a2a-warum-wir-es-hier-nicht-verwenden).
-- **Datenbank zurücksetzen:** `add_grade` verändert `schule.db`. Mit `python create_database.py` wird sie auf den Ausgangsstand zurückgesetzt.
+- **Datenbank zurücksetzen:** `add_grade` verändert `schule.db`. `llm_spielen.py` setzt die Noten beim Beenden automatisch zurück (außer mit `--noten-behalten`). Sonst: `python create_database.py` stellt den Ausgangsstand wieder her.
