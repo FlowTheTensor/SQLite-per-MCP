@@ -1,0 +1,552 @@
+{
+  "id": "DTeamKoordinat0r",
+  "name": "D – Agenten-Team: Marie eine Note eintragen",
+  "nodes": [
+    {
+      "parameters": {
+        "content": "## Workflow D – Agenten-Team (wie das Marie-Beispiel in llm_spielen.py)\nStarte mit **Open chat** und schreibe:\n*Trage Marie aus der 10a eine 2 in Informatik ein und berechne, wie sich ihr Notenschnitt in Informatik dadurch ändert.*\n\nJeder **🤖-Knoten ist ein eigener Agent** mit eigenem LLM, eigenem System-Prompt und eigenen Tools. Der koordinator ist ein *AI Agent*, die drei Spezialisten sind *AI Agent Tools*: Für den koordinator sind sie Tools, intern läuft in jedem eine eigene Agenten-Schleife. Der **Workflow** ist nur der Schaltplan, der festlegt, wer wen beauftragen darf.\n\nErwarteter Ablauf: Rückfrage *mündlich oder Schulaufgabe?* → analyst (Schnitt vorher 2,35) → notenverwalter (👤 Freigabe im Chat) → analyst (Schnitt nachher 2,23) → pruefer → Antwort.",
+        "width": 1060,
+        "height": 240,
+        "color": 7
+      },
+      "id": "978feb09-b0b7-578c-9946-0b613cd35ee0",
+      "name": "Erklärung",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        -360
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 👤 MENSCH\nAuftrag, Rückfrage und Freigabe – alles im Chat.\n*Response Mode: Using Response Nodes*",
+        "width": 420,
+        "height": 400,
+        "color": 3
+      },
+      "id": "63afbe49-55fb-5182-ab16-e65fdc406262",
+      "name": "Mensch",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -760,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 🤖 koordinator\nZerlegt den Auftrag, fragt nach, delegiert.\nKein Zugriff auf die Datenbank.",
+        "width": 560,
+        "height": 400,
+        "color": 4
+      },
+      "id": "a732b175-7740-57c7-8bd6-706bcbfb0384",
+      "name": "Koordinator",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        -100
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 🤖 Spezialisten (je ein eigener Agent)\nDer koordinator ruft sie wie Tools auf (📨 delegiert). Ihre Endantwort ist das Tool-Ergebnis (↩ Ergebnis).",
+        "width": 1660,
+        "height": 680,
+        "color": 6
+      },
+      "id": "e7265026-5355-55d1-9d6c-aac7d6d2b4f6",
+      "name": "Team",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -320,
+        330
+      ]
+    },
+    {
+      "parameters": {
+        "content": "## 👤 Freigabe (S2)\nadd_grade läuft erst, wenn du im Chat auf **✔ Erlauben** klickst.",
+        "width": 300,
+        "height": 360,
+        "color": 3
+      },
+      "id": "1e89fe5b-b8d8-5c68-b014-b33fc0aa6f7d",
+      "name": "Freigabe",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        580,
+        640
+      ]
+    },
+    {
+      "parameters": {
+        "options": {
+          "responseMode": "responseNodes"
+        }
+      },
+      "id": "8ebb8f79-f2c8-5619-85a2-21fceaf1b01c",
+      "name": "Chat",
+      "type": "@n8n/n8n-nodes-langchain.chatTrigger",
+      "typeVersion": 1.4,
+      "position": [
+        -660,
+        60
+      ],
+      "webhookId": "1f2237e2-fa55-5c30-bf3b-ef1b9dbd9567"
+    },
+    {
+      "parameters": {
+        "options": {
+          "systemMessage": "Du bist der Koordinator eines kleinen Agenten-Teams. Du hast selbst KEINEN Zugriff auf die Datenbank.\n\nDein Team (jedes Teammitglied ist ein eigener Agent mit eigenem LLM, für dich ist es ein Tool):\n- datenbank-analyst: holt Zahlen und Fakten aus der Schul-Datenbank (nur lesen)\n- notenverwalter: trägt Noten ein (add_grade nur mit Freigabe durch einen Menschen)\n- pruefer: prüft Zahlen unabhängig mit eigenen Abfragen nach\n\nVorgehen:\n1. Ist der Auftrag unklar oder fehlt eine Angabe (z. B. ob eine Note mündlich oder eine Schulaufgabe ist)? Dann frage zuerst mit frage_mensch nach. Rate nie.\n2. Zerlege den Auftrag in Teilaufgaben und delegiere sie NACHEINANDER (immer nur ein Tool auf einmal).\n   Die Teammitglieder sehen deinen Verlauf NICHT. Jeder Auftrag muss alle nötigen Informationen enthalten.\n3. Rechne nichts selbst aus. Zahlen wie einen Notenschnitt ermittelt der datenbank-analyst mit SQL.\n4. Lass wichtige Zahlen vom pruefer kontrollieren.\n5. Gib am Ende das Ergebnis an den Menschen zurück und nenne kurz, welcher Agent was beigetragen hat.\n\nAntworte auf Deutsch.",
+          "maxIterations": 12
+        }
+      },
+      "id": "98d7bc65-c053-5da4-a125-22a8a81a2653",
+      "name": "koordinator",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -120,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "message": "={{ $json.output }}",
+        "options": {}
+      },
+      "id": "c463aa6c-3bb3-5c89-a6f1-bf7cf6abf690",
+      "name": "Antwort an den Menschen",
+      "type": "@n8n/n8n-nodes-langchain.chat",
+      "typeVersion": 1.3,
+      "position": [
+        420,
+        60
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-haiku-5-5"
+        },
+        "options": {}
+      },
+      "id": "93b698e1-bb02-5442-a838-af3b3b6b1bc3",
+      "name": "LLM koordinator",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        -200,
+        190
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Stellt dem Menschen im Chat eine Rückfrage und wartet auf seine Antwort. Nutze das, wenn eine Angabe fehlt, statt zu raten.",
+        "operation": "sendAndWait",
+        "message": "=❓ Rückfrage vom koordinator: {{ $fromAI('frage', 'Die Frage an den Menschen, kurz und eindeutig', 'string') }}",
+        "responseType": "freeTextChat",
+        "options": {}
+      },
+      "id": "46cbf3aa-54b8-5561-8379-034fc421e084",
+      "name": "frage_mensch",
+      "type": "@n8n/n8n-nodes-langchain.chatTool",
+      "typeVersion": 1.3,
+      "position": [
+        -480,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Agent datenbank-analyst: holt Zahlen und Fakten aus der Schul-Datenbank (nur lesen), z. B. ids, Noten und Notenschnitte per SQL.",
+        "text": "={{ $fromAI('auftrag', 'Der vollständige Auftrag an datenbank-analyst. Er sieht deinen Verlauf nicht: Schreibe alle nötigen Angaben hinein (Namen, Klasse, Fach, ids, Zahlen).', 'string') }}",
+        "options": {
+          "systemMessage": "Du bist ein sorgfältiger Datenbank-Analyst für die Schul-Datenbank (SQLite).\n\nVorgehen:\n1. Wenn du die Tabellen noch nicht kennst: list_tables, dann describe_table für die nötigen Tabellen.\n2. Schreibe gezielte SELECT-Abfragen. Nutze JOINs und Aggregatfunktionen (COUNT, AVG, ...) statt riesiger Ergebnislisten.\n3. Erfinde niemals Zahlen. Jede Zahl in deiner Antwort muss aus einem Abfrageergebnis stammen.\n\nAntwortformat:\n- Kurze Antwort auf die Frage\n- Darunter die verwendete(n) SQL-Abfrage(n), damit ein Mensch sie nachprüfen kann\n\nAntworte auf Deutsch.",
+          "maxIterations": 10
+        }
+      },
+      "id": "1a067240-9203-5093-9f40-3d5d431d5538",
+      "name": "datenbank-analyst",
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        -180,
+        470
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-haiku-5-5"
+        },
+        "options": {}
+      },
+      "id": "f9753d6d-a984-50a4-8baa-01f7c37e2fde",
+      "name": "LLM datenbank-analyst",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        -260,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "http://mcp-server:8000/mcp",
+        "serverTransport": "httpStreamable",
+        "include": "selected",
+        "includeTools": [
+          "list_tables",
+          "describe_table",
+          "query_database"
+        ],
+        "options": {}
+      },
+      "id": "17f17791-0d28-5049-925d-da0fd9773127",
+      "name": "MCP analyst",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        -60,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Agent notenverwalter: trägt eine Note in die Schul-Datenbank ein. Das Eintragen muss ein Mensch freigeben.",
+        "text": "={{ $fromAI('auftrag', 'Der vollständige Auftrag an notenverwalter. Er sieht deinen Verlauf nicht: Schreibe alle nötigen Angaben hinein (Namen, Klasse, Fach, ids, Zahlen).', 'string') }}",
+        "options": {
+          "systemMessage": "Du bist ein Assistent im Sekretariat und trägst Noten in die Schul-Datenbank ein.\n\nRegeln:\n- Ermittle schueler_id und kurs_id immer selbst per SELECT. Rate niemals eine id.\n- Fehlen Angaben (Fach, Note, Art) oder ist ein Name nicht eindeutig, trage nichts ein und melde das zurück.\n- Erst wenn alle Angaben eindeutig sind, rufe add_grade auf. Ein Mensch muss den Aufruf freigeben.\n- Wird ein Aufruf abgelehnt, versuche es nicht erneut, sondern erkläre die Situation.\n\nAntworte am Ende mit einer kurzen Bestätigung, was eingetragen wurde (oder warum nicht). Antworte auf Deutsch.",
+          "maxIterations": 12
+        }
+      },
+      "id": "8a1cdac5-8a13-5eeb-a732-88811b840c52",
+      "name": "notenverwalter",
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        360,
+        470
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-haiku-5-5"
+        },
+        "options": {}
+      },
+      "id": "73460a38-b0cf-577e-a096-e122cdfacbed",
+      "name": "LLM notenverwalter",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        220,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "http://mcp-server:8000/mcp",
+        "serverTransport": "httpStreamable",
+        "include": "selected",
+        "includeTools": [
+          "list_tables",
+          "describe_table",
+          "query_database"
+        ],
+        "options": {}
+      },
+      "id": "611d8230-4c70-5946-96d8-2435b1d9ef37",
+      "name": "MCP notenverwalter",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        420,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "sendAndWait",
+        "responseType": "approval",
+        "message": "=⚠ FREIGABE NÖTIG: Der notenverwalter möchte add_grade aufrufen mit:\n{{ JSON.stringify($tool.parameters) }}",
+        "approvalOptions": {
+          "values": {
+            "approvalType": "double",
+            "approveLabel": "✔ Erlauben",
+            "disapproveLabel": "✘ Ablehnen"
+          }
+        },
+        "options": {}
+      },
+      "id": "53a16e90-6622-532f-8a5f-1f45170a3de3",
+      "name": "Freigabe im Chat",
+      "type": "@n8n/n8n-nodes-langchain.chatHitlTool",
+      "typeVersion": 1.3,
+      "position": [
+        640,
+        760
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "http://mcp-server:8000/mcp",
+        "serverTransport": "httpStreamable",
+        "include": "selected",
+        "includeTools": [
+          "add_grade"
+        ],
+        "options": {}
+      },
+      "id": "3c3605b3-deab-52ae-aac1-661f4db062a1",
+      "name": "MCP schreiben",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        660,
+        900
+      ]
+    },
+    {
+      "parameters": {
+        "toolDescription": "Agent pruefer: prüft Zahlen und Aussagen über die Schul-Datenbank unabhängig mit eigenen SQL-Abfragen.",
+        "text": "={{ $fromAI('auftrag', 'Der vollständige Auftrag an pruefer. Er sieht deinen Verlauf nicht: Schreibe alle nötigen Angaben hinein (Namen, Klasse, Fach, ids, Zahlen).', 'string') }}",
+        "options": {
+          "systemMessage": "Du bist ein kritischer, unabhängiger Prüfer (\"Vier-Augen-Prinzip\").\n\nDu bekommst Aussagen oder Zahlen über die Schul-Datenbank. Prüfe sie mit EIGENEN SQL-Abfragen nach.\nÜbernimm keine SQL-Abfrage ungeprüft, sondern formuliere sie selbst neu.\n\nAntwortformat:\n- BESTÄTIGT, wenn alles stimmt\n- KORREKTUR NÖTIG, gefolgt von den richtigen Werten und deiner Abfrage\n\nAntworte auf Deutsch.",
+          "maxIterations": 8
+        }
+      },
+      "id": "f037dcd1-3c35-5e17-bdd8-5cad0e8bceec",
+      "name": "pruefer",
+      "type": "@n8n/n8n-nodes-langchain.agentTool",
+      "typeVersion": 3,
+      "position": [
+        1000,
+        470
+      ]
+    },
+    {
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "claude-haiku-5-5"
+        },
+        "options": {}
+      },
+      "id": "ca91f81a-25a9-540c-aa8e-f7d47124c273",
+      "name": "LLM pruefer",
+      "type": "@n8n/n8n-nodes-langchain.lmChatAnthropic",
+      "typeVersion": 1.6,
+      "position": [
+        920,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "endpointUrl": "http://mcp-server:8000/mcp",
+        "serverTransport": "httpStreamable",
+        "include": "selected",
+        "includeTools": [
+          "describe_table",
+          "query_database"
+        ],
+        "options": {}
+      },
+      "id": "e3189195-5427-50e7-82a4-a4ca5ba260e7",
+      "name": "MCP pruefer",
+      "type": "@n8n/n8n-nodes-langchain.mcpClientTool",
+      "typeVersion": 1.4,
+      "position": [
+        1120,
+        720
+      ]
+    }
+  ],
+  "connections": {
+    "Chat": {
+      "main": [
+        [
+          {
+            "node": "koordinator",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "koordinator": {
+      "main": [
+        [
+          {
+            "node": "Antwort an den Menschen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM koordinator": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "koordinator",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "frage_mensch": {
+      "ai_tool": [
+        [
+          {
+            "node": "koordinator",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "datenbank-analyst": {
+      "ai_tool": [
+        [
+          {
+            "node": "koordinator",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM datenbank-analyst": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "datenbank-analyst",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP analyst": {
+      "ai_tool": [
+        [
+          {
+            "node": "datenbank-analyst",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "notenverwalter": {
+      "ai_tool": [
+        [
+          {
+            "node": "koordinator",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM notenverwalter": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "notenverwalter",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP notenverwalter": {
+      "ai_tool": [
+        [
+          {
+            "node": "notenverwalter",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Freigabe im Chat": {
+      "ai_tool": [
+        [
+          {
+            "node": "notenverwalter",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP schreiben": {
+      "ai_tool": [
+        [
+          {
+            "node": "Freigabe im Chat",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "pruefer": {
+      "ai_tool": [
+        [
+          {
+            "node": "koordinator",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "LLM pruefer": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "pruefer",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "MCP pruefer": {
+      "ai_tool": [
+        [
+          {
+            "node": "pruefer",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "pinData": {}
+}
