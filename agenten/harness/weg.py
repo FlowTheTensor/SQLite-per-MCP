@@ -131,6 +131,10 @@ class Weg:
         k = self._kasten(a, "rechteck", f"🧠 LLM von {ab.name}<br/>Schritt {schritt}", "llm")
         for von, text in ab.offen:
             self._pfeil(von, k, text, "zurueck" if text.startswith("↩") else "")
+        if ab.letztes_llm and any(text.startswith("↩") for _von, text in ab.offen):
+            # Unsichtbarer Pfeil vom vorigen LLM-Schritt: hält die Schritte des Auftraggebers
+            # untereinander. Sonst stellt Mermaid (z. B. auf GitHub) sie nebeneinander.
+            self.pfeile.append(f"{ab.letztes_llm} ~~~ {k}")
         ab.offen = []
         ab.letztes_llm = k
 

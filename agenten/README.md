@@ -219,6 +219,7 @@ flowchart TD
     k11 --> k12
     k12 --> k13
     k13 -.->|↩ Ergebnis| k14
+    k4 ~~~ k14
     k14 ==>|📨 delegiert| k15
     k15 --> k16
     k16 --> k17
@@ -228,15 +229,17 @@ flowchart TD
     k20 --> k21
     k21 --> k22
     k22 -.->|↩ Ergebnis| k23
+    k14 ~~~ k23
     k23 ==>|📨 delegiert| k24
     k24 --> k25
     k25 --> k26
     k26 --> k27
     k27 --> k28
     k28 -.->|↩ Ergebnis| k29
+    k23 ~~~ k29
     k29 --> k30
-    linkStyle 3,13,22 stroke:#ea580c,stroke-width:3px
-    linkStyle 12,21,27 stroke:#ea580c,stroke-width:3px,stroke-dasharray:8 5
+    linkStyle 3,14,24 stroke:#ea580c,stroke-width:3px
+    linkStyle 12,22,29 stroke:#ea580c,stroke-width:3px,stroke-dasharray:8 5
     classDef llm fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
     classDef mcp fill:#dcfce7,stroke:#16a34a,color:#14532d
     classDef mensch fill:#fae8ff,stroke:#c026d3,color:#701a75
