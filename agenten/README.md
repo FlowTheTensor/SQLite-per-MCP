@@ -64,6 +64,7 @@ Weitere Optionen:
 python agenten/llm_spielen.py
 python agenten/llm_spielen.py --agent notenverwalter
 python agenten/llm_spielen.py --agent koordinator "Zwischenstand Informatik 10a"
+python agenten/llm_spielen.py --beispiel 1          # vorgefertigtes Beispiel zum Durchklicken
 ```
 
 Es gibt zwei Arten von Fenstern:
@@ -77,6 +78,8 @@ Es gibt zwei Arten von Fenstern:
 
 Der **gelbe Rahmen** zeigt, wo gerade eine Eingabe erwartet wird. Bei einer Rückfrage kommt das Hauptfenster nach vorn. Freigaben (z. B. bei `add_grade`) erscheinen als Ja/Nein-Fenster.
 Der Knopf **❓ Hilfe** erklärt ausführlich mit Beispielen, wie man als LLM handelt. Ein Klick auf ein Beispiel übernimmt es ins LLM-Feld.
+**📘 Beispiel zum Durchklicken:** Im Hauptfenster gibt es die Auswahl **📘 Beispiel**. Wähle *Marie (10a) eine 2 in Informatik eintragen*. Dann steht in jedem Fenster schon die passende Eingabe (Auftrag, jede LLM-Antwort, die Antwort auf die Rückfrage), und ein blauer 📘-Hinweis erklärt, warum dieser Schritt so aussieht. Du drückst nur Enter, bei der Freigabe klickst du auf *Ja*. Der Lauf zeigt alle Schnittstellen: Auftrag, Tool-Aufrufe, Rückfrage (Art der Note fehlt), Freigabe und Endantwort. Ergebnis: Der Schnitt von Marie Hartmann in Informatik ändert sich von 2,35 auf 2,23. Die Beispiele stehen in [beispiele.py](beispiele.py), weitere lassen sich dort ergänzen. Vorher die Datenbank mit `python create_database.py` zurücksetzen, sonst stimmen die Zahlen nicht.
+
 Im Terminal läuft das gewohnte Protokoll mit. Es ist derselbe Harness wie bei `agent.py`, nur das Gehirn (`FensterLLM`) und der Mensch (`FensterMensch`) sind ausgetauscht.
 
 ### Im Terminal
@@ -153,21 +156,31 @@ Nach jedem Lauf speichert der Harness zusätzlich den **Weg durch die Agenten-Sc
 
 ```mermaid
 flowchart TD
-    k1(["👤 Auftrag:<br/>Trage Max eine 2 ein"]):::mensch
+    k1(["👤 Auftrag:<br/>Trage Marie aus der 10a eine 2 in Informatik …"]):::mensch
     subgraph a0["🤖 Agent notenverwalter"]
         k2["🧠 LLM · Schritt 1"]:::llm
-        k3["🔧 query_database<br/>SELECT schueler_id FROM …"]:::mcp
+        k3["🔧 query_database<br/>SELECT id, vorname, nachname, klasse FROM …"]:::mcp
         k4["🧠 LLM · Schritt 2"]:::llm
-        k5{"👤 Freigabe?<br/>add_grade"}:::mensch
-        k6["🔧 add_grade<br/>37 4 2 mündlich"]:::mcp
-        k7["🧠 LLM · Schritt 3"]:::llm
+        k5["🔧 query_database<br/>SELECT id, fach, klasse FROM kurse …"]:::mcp
+        k6["🧠 LLM · Schritt 3"]:::llm
+        k7["🔧 query_database<br/>SELECT COUNT(*) AS anzahl, ROUND(AVG(note), 2) …"]:::mcp
+        k8["🧠 LLM · Schritt 4"]:::llm
+        k9(["👤 Rückfrage:<br/>Soll die 2 als mündliche Note oder als Schulaufgabe …"]):::mensch
+        k10["🧠 LLM · Schritt 5"]:::llm
+        k11{"👤 Freigabe?<br/>add_grade"}:::mensch
+        k12["🔧 add_grade<br/>18 2 2.0 mündlich"]:::mcp
+        k13["🧠 LLM · Schritt 6"]:::llm
+        k14["🔧 query_database<br/>SELECT COUNT(*) AS anzahl, ROUND(AVG(note), 2) …"]:::mcp
+        k15["🧠 LLM · Schritt 7"]:::llm
     end
-    k8(["✅ Ergebnis an den Menschen"]):::mensch
-    k1 --> k2 --> k3 --> k4 --> k5 -->|ja| k6 --> k7 --> k8
+    k16(["✅ Ergebnis an den Menschen"]):::mensch
+    k1 --> k2 --> k3 --> k4 --> k5 --> k6 --> k7 --> k8 --> k9 --> k10 --> k11 -->|ja| k12 --> k13 --> k14 --> k15 --> k16
     classDef llm fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
     classDef mcp fill:#dcfce7,stroke:#16a34a,color:#14532d
     classDef mensch fill:#fae8ff,stroke:#c026d3,color:#701a75
 ```
+
+Das Diagramm zeigt das Beispiel »Marie (10a) eine 2 in Informatik eintragen« (siehe unten): Der Schnitt von Marie Hartmann in Informatik ändert sich von 2,35 auf 2,23.
 
 Die Farben entsprechen den Etiketten in der Konsole. Jeder Agent bekommt einen eigenen Kasten, Delegationen erscheinen als Pfeile *delegiert* und *Ergebnis*.
 Rote Kästen zeigen, wo der Harness eingegriffen hat (blockiertes Tool, Schrittlimit).
@@ -179,6 +192,7 @@ Die HTML-Datei lädt nur das Zeichenprogramm mermaid.js aus dem Internet. Das Bi
 agenten/
 ├── agent.py               # Startprogramm (Kommandozeile)
 ├── llm_spielen.py         # du spielst das LLM – in Chat-Fenstern, eines pro Agent (tkinter)
+├── beispiele.py           # vorgefertigte Beispiele zum Durchklicken in llm_spielen.py
 ├── minimal_agent.py       # der kleinste mögliche Agent – zum Vergleichen
 ├── definitionen/          # S0: Hier wird festgelegt, was jeder Agent ist und darf
 │   ├── datenbank-analyst.md

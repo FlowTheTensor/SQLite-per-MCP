@@ -8,6 +8,14 @@ DU bist das Sprachmodell und antwortest in einem Chat-Fenster.
     python agenten/llm_spielen.py
     python agenten/llm_spielen.py --agent notenverwalter
     python agenten/llm_spielen.py --agent koordinator "Zwischenstand Informatik 10a"
+    python agenten/llm_spielen.py --beispiel 1      (vorgefertigtes Beispiel zum Durchklicken)
+
+Beispiele zum Durchklicken
+--------------------------
+    Im Hauptfenster gibt es eine Auswahl »Beispiel«. Wählt man dort ein Beispiel (agenten/beispiele.py),
+    steht in jedem Fenster schon die passende Eingabe: der Auftrag, jede LLM-Antwort, die Antwort auf
+    die Rückfrage. Ein 📘-Hinweis erklärt, warum dieser Schritt so aussieht. Man drückt nur noch Enter
+    (oder ändert die Eingabe vorher). Bei der Freigabe klickt man selbst auf Ja.
 
 Die Fenster
 -----------
@@ -80,6 +88,7 @@ from tkinter import messagebox, simpledialog, ttk
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+from beispiele import BEISPIELE
 from harness import Harness, MCPBruecke, Mensch, Protokoll, alle_definitionen, lade_definition
 from harness.llm import als_llm_antwort, zerlege_llm_eingabe
 
@@ -151,6 +160,12 @@ HILFE = [
     ("code", "Notenübersicht: 10a Informatik Schnitt 2,05 (12 Noten), 10b Informatik 3,41 (8 Noten), … "
              "SQL: SELECT k.klasse, k.fach, ROUND(AVG(n.note),2) … GROUP BY k.klasse, k.fach"),
 
+    ("h2", "Beispiel zum Durchklicken: eine Note eintragen"),
+    ("text", "Im Hauptfenster unter »Beispiel« auswählen: »" + BEISPIELE[0].titel + "«. Dann steht in jedem "
+             "Fenster schon die passende Eingabe, und ein 📘-Hinweis erklärt den Schritt. Du drückst nur Enter.\n"
+             "Die Schritte als LLM von notenverwalter (anklicken fügt sie ein):"),
+    *[("code", eingabe) for wer, _agent, eingabe, _erkl in BEISPIELE[0].schritte if wer == "llm"],
+
     ("h2", "Beispiele für besondere Tools"),
     ("text", "Diese Tools hat nicht jeder Agent. Schau rechts im Agenten-Fenster nach, ob du sie hast."),
     ("text", "Den Menschen zurückfragen (wenn der Auftrag unklar ist) – z. B. koordinator, notenverwalter:"),
@@ -158,7 +173,7 @@ HILFE = [
     ("text", "   ← Das Hauptfenster kommt nach vorn, und der Mensch antwortet dort im Feld »Mensch«. "
              "Seine Antwort kommt als Tool-Ergebnis zu dir.\n\n"
              "Eine Note eintragen – nur notenverwalter, und nur mit Freigabe durch einen Menschen:"),
-    ("code", 'tool add_grade {"schueler_id": 7, "kurs_id": 2, "note": 2.0, "art": "mündlich"}'),
+    ("code", 'tool add_grade {"schueler_id": 18, "kurs_id": 2, "note": 2.0, "art": "mündlich"}'),
     ("text", "   ← Vorher die ids mit query_database herausfinden! Der Harness fragt den Menschen, ob er "
              "das erlaubt. Sagt er Nein, bekommst du die Ablehnung als Ergebnis.\n\n"
              "Eine Teilaufgabe an einen anderen Agenten abgeben – nur koordinator:"),
@@ -389,6 +404,7 @@ SCHRIFT = ("Segoe UI", 10)
 SCHRIFT_FETT = ("Segoe UI", 10, "bold")
 SCHRIFT_KLEIN = ("Segoe UI", 9)
 MONO = ("Consolas", 10)
+BEISPIEL_FARBE = "#0d47a1"   # 📘-Hinweise der vorgefertigten Beispiele
 
 
 class Verlauf:
@@ -614,6 +630,9 @@ class AgentFenster:
         tk.Label(self.llm_rahmen, text='tool NAME {"argument": "wert"}  →  Tool-Aufruf\n'
                                        "anderer Text  →  Endantwort (der Agent ist fertig)",
                  font=SCHRIFT_KLEIN, fg=FARBEN["grau"], bg=FARBEN["llm"], justify="left").pack(anchor="w")
+        # 📘 Hinweis zum vorgefertigten Beispiel (nur sichtbar, wenn ein Beispiel läuft)
+        self.beispiel_label = tk.Label(self.llm_rahmen, text="", font=SCHRIFT_FETT, fg=BEISPIEL_FARBE,
+                                       bg=FARBEN["llm"], justify="left", anchor="w", wraplength=900)
         self.eingabe = tk.Text(self.llm_rahmen, height=4, wrap="word", font=MONO)
         self.eingabe.pack(fill="x", pady=4)
         self.eingabe.bind("<Return>", lambda e: self._senden() or "break")
@@ -693,11 +712,20 @@ class AgentFenster:
         self.eingabe.focus_set()
         self._erkennung_zeigen()
 
+    def beispiel_zeigen(self, text: str):
+        """📘-Hinweis über dem Eingabefeld zeigen (leerer Text = ausblenden)."""
+        self.beispiel_label.configure(text=text)
+        if text:
+            self.beispiel_label.pack(anchor="w", fill="x", before=self.eingabe, pady=(2, 0))
+        else:
+            self.beispiel_label.pack_forget()
+
     def warten(self, text: str):
         """Dieser Agent wartet (auf den Harness, einen Unteragenten oder den Menschen)."""
         self.llm_rahmen.configure(highlightbackground=FARBEN["inaktiv"], highlightcolor=FARBEN["inaktiv"])
         self.knopf.configure(state="disabled")
         self.status.configure(text=text, fg=FARBEN["grau"])
+        self.beispiel_zeigen("")
 
     def neu_starten(self):
         """Der Agent wurde noch einmal beauftragt: neues, leeres Gedächtnis."""
@@ -786,10 +814,16 @@ class AgentFenster:
 # ============================================================================
 # 7. HauptFenster – Mensch & Harness
 # ============================================================================
+OHNE_BEISPIEL = "– kein Beispiel (eigener Auftrag) –"
+
+
 class HauptFenster:
-    def __init__(self, root: tk.Tk, agent: str, auftrag: str | None, alles_erlauben: bool):
+    def __init__(self, root: tk.Tk, agent: str, auftrag: str | None, alles_erlauben: bool,
+                 beispiel: int | None = None):
         self.root = root
         self.start_auftrag = auftrag
+        self.beispiel = None       # gewähltes Beispiel aus beispiele.py (oder None = eigener Auftrag)
+        self.beispiel_nr = 0       # welcher Schritt des Beispiels als Nächstes kommt
 
         # --- Verbindung zwischen den Threads (siehe Dateikopf) ---
         self._auftraege = queue.Queue()  # Harness -> Fenster
@@ -818,6 +852,9 @@ class HauptFenster:
         root.protocol("WM_DELETE_WINDOW", self._schliessen)
         root.after(50, self._auftraege_abarbeiten)
         self._bereit_fuer_neuen_lauf()
+        if beispiel:
+            self.beispiel_wahl.current(beispiel)
+            self._beispiel_gewaehlt()
 
     # ------------------------------------------------------------------
     # Aufbau der Oberfläche
@@ -865,6 +902,19 @@ class HauptFenster:
         self.mensch_rahmen.pack(side="bottom", fill="x", padx=10, pady=8)
         tk.Label(self.mensch_rahmen, text="👤 MENSCH", font=("Segoe UI", 11, "bold"),
                  fg=FARBEN["mensch_rand"], bg=FARBEN["mensch"]).pack(anchor="w")
+
+        # Vorgefertigtes Beispiel zum Durchklicken (beispiele.py). Nur vor dem Lauf wählbar.
+        zeile_b = tk.Frame(self.mensch_rahmen, bg=FARBEN["mensch"])
+        zeile_b.pack(fill="x", pady=(2, 0))
+        tk.Label(zeile_b, text="📘 Beispiel:", font=SCHRIFT_FETT, bg=FARBEN["mensch"]).pack(side="left")
+        self.beispiel_wahl = ttk.Combobox(zeile_b, state="readonly", width=48,
+                                          values=[OHNE_BEISPIEL] + [b.titel for b in BEISPIELE])
+        self.beispiel_wahl.current(0)
+        self.beispiel_wahl.pack(side="left", padx=(4, 8))
+        self.beispiel_wahl.bind("<<ComboboxSelected>>", lambda e: self._beispiel_gewaehlt())
+        self.beispiel_hinweis = tk.Label(self.mensch_rahmen, text="", font=SCHRIFT_FETT, fg=BEISPIEL_FARBE,
+                                         bg=FARBEN["mensch"], justify="left", anchor="w", wraplength=800)
+        self.beispiel_hinweis.pack(anchor="w", fill="x")
 
         # S1: An welchen Agenten geht der Auftrag? (Nur vor dem Lauf wählbar.)
         zeile = tk.Frame(self.mensch_rahmen, bg=FARBEN["mensch"])
@@ -929,6 +979,8 @@ class HauptFenster:
 
     def llm_hat_geantwortet(self, text: str):
         """Ein Agenten-Fenster meldet deine Antwort -> weiter an den Harness."""
+        if self._warte_auf and self._beispiel_schritt("llm", self._warte_auf[1]):
+            self._beispiel_weiter()
         self._warte_auf = None
         self._status("⚙ Der Harness arbeitet …")
         self._antworten.put(text)
@@ -941,7 +993,10 @@ class HauptFenster:
         self.lauf_aktiv = True
         self._antworten = queue.Queue()  # frische Warteschlange, damit kein alter Abbruch übrig ist
         self.weg_datei = None
+        if not self.beispiel:
+            self.beispiel_hinweis.configure(text="")
         self.agent_wahl.configure(state="disabled")
+        self.beispiel_wahl.configure(state="disabled")
         self.knopf_abbruch.configure(state="normal")
         self.knopf_neu.configure(state="disabled")
         self.knopf_weg.configure(state="disabled")
@@ -1025,6 +1080,10 @@ class HauptFenster:
         self._mensch_sperren()
         self.agenten[agent].dran()
         self._status(f"🤖 Du bist dran – als LLM von {agent} (in seinem Fenster).")
+        schritt = self._beispiel_schritt("llm", agent)
+        if schritt:
+            self.agenten[agent].vorlage_einfuegen(schritt[2])
+            self.agenten[agent].beispiel_zeigen(self._beispiel_text(schritt) + "  →  Enter drücken.")
 
     # ------------------------------------------------------------------
     # Der Mensch (Hauptfenster)
@@ -1043,6 +1102,11 @@ class HauptFenster:
         self.mensch_hinweis.configure(text=hinweis or "Schreibe deinen Auftrag an den Agenten.")
         self.mensch_eingabe.focus_set()
         self._status("👤 Der Mensch ist dran (Feld unten).")
+        schritt = self._beispiel_schritt("mensch" if hinweis else "auftrag")
+        if schritt:
+            self.mensch_eingabe.delete("1.0", "end")
+            self.mensch_eingabe.insert("1.0", schritt[2])
+            self.beispiel_hinweis.configure(text=self._beispiel_text(schritt) + "  →  Enter drücken.")
 
     def _mensch_sperren(self):
         self.mensch_rahmen.configure(highlightbackground=FARBEN["inaktiv"], highlightcolor=FARBEN["inaktiv"])
@@ -1054,6 +1118,8 @@ class HauptFenster:
         if not text:
             return
         if not self.lauf_aktiv:                                    # S1: neuer Auftrag
+            if self._beispiel_schritt("auftrag"):
+                self._beispiel_weiter()
             self.mensch_eingabe.delete("1.0", "end")
             self._agenten_fenster_schliessen()
             self.verlauf.blase("links", "👤 Mensch: Auftrag", text, "mensch")
@@ -1061,6 +1127,8 @@ class HauptFenster:
         elif self._warte_auf and self._warte_auf[0] == "mensch":  # S3: Antwort auf eine Rückfrage
             self.mensch_eingabe.delete("1.0", "end")
             self.verlauf.blase("links", "👤 Mensch: Antwort auf die Rückfrage", text, "mensch")
+            if self._beispiel_schritt("mensch"):
+                self._beispiel_weiter()
             self._warte_auf = None
             self._mensch_sperren()
             self._status("⚙ Der Harness gibt die Antwort an das LLM weiter …")
@@ -1075,9 +1143,15 @@ class HauptFenster:
         self.root.deiconify()
         self.root.lift()
         self._status("⚠ Der Harness fragt den Menschen um Erlaubnis …")
+        schritt = self._beispiel_schritt("freigabe")
+        zusatz = f"\n\n{self._beispiel_text(schritt)}" if schritt else ""
+        if schritt:
+            self.beispiel_hinweis.configure(text=self._beispiel_text(schritt))
         erlaubt = messagebox.askyesno(
-            "Freigabe nötig (S2)", f"{beschreibung}\n\nDieser Aufruf verändert Daten. Erlauben?",
+            "Freigabe nötig (S2)", f"{beschreibung}\n\nDieser Aufruf verändert Daten. Erlauben?{zusatz}",
             icon="warning", parent=self.root)
+        if schritt:
+            self._beispiel_weiter()
         grund = ""
         if not erlaubt:
             grund = simpledialog.askstring("Begründung", "Begründung für den Agenten (optional):",
@@ -1152,6 +1226,47 @@ class HauptFenster:
         return abschnitt
 
     # ------------------------------------------------------------------
+    # Vorgefertigte Beispiele (beispiele.py) – zum Durchklicken
+    # ------------------------------------------------------------------
+    def _beispiel_gewaehlt(self):
+        """Auswahl »Beispiel« geändert: Agent einstellen und den Auftrag ins Feld »Mensch« schreiben."""
+        if self.lauf_aktiv:
+            return
+        nummer = self.beispiel_wahl.current()
+        self.beispiel = BEISPIELE[nummer - 1] if nummer > 0 else None
+        self.beispiel_nr = 0
+        if not self.beispiel:
+            self.mensch_eingabe.delete("1.0", "end")
+            self.beispiel_hinweis.configure(text="")
+            return
+        self.agent_wahl.set(self.beispiel.agent)
+        self._agent_info_zeigen()
+        self._mensch_freischalten()   # schreibt den Auftrag (Schritt 1) ins Feld
+
+    def _beispiel_schritt(self, wer: str, agent: str | None = None):
+        """Der nächste Schritt des Beispiels – aber nur, wenn er zu dem passt, was gerade dran ist.
+        Weicht der Lauf vom Beispiel ab (anderes Tool, Fehler …), wird einfach nichts vorgeschlagen."""
+        if not self.beispiel or self.beispiel_nr >= len(self.beispiel.schritte):
+            return None
+        schritt = self.beispiel.schritte[self.beispiel_nr]
+        if schritt[0] == "freigabe" and wer != "freigabe" and self.alles_erlauben.get():
+            self.beispiel_nr += 1   # »Alles erlauben«: Es gibt keinen Freigabe-Dialog, Schritt überspringen
+            return self._beispiel_schritt(wer, agent)
+        if schritt[0] != wer or (agent and schritt[1] != agent):
+            return None
+        return schritt
+
+    def _beispiel_text(self, schritt) -> str:
+        return f"📘 Beispiel, Schritt {self.beispiel_nr + 1}/{len(self.beispiel.schritte)}: {schritt[3]}"
+
+    def _beispiel_weiter(self):
+        self.beispiel_nr += 1
+        self.beispiel_hinweis.configure(text="")
+        if self.beispiel and self.beispiel_nr >= len(self.beispiel.schritte):
+            self.beispiel_hinweis.configure(text="📘 Beispiel durchgeklickt. Schau dir mit 🗺 Weg anzeigen den Weg "
+                                                 "an. Zurücksetzen der Datenbank: python create_database.py")
+
+    # ------------------------------------------------------------------
     # Knöpfe oben
     # ------------------------------------------------------------------
     def _agent_info_zeigen(self):
@@ -1179,6 +1294,10 @@ class HauptFenster:
         self.knopf_neu.configure(state="normal")
         self.knopf_weg.configure(state="normal" if self.weg_datei else "disabled")
         self.agent_wahl.configure(state="readonly")
+        self.beispiel_wahl.configure(state="readonly")
+        if self.beispiel:   # Beispiel vorbei: Auswahl zurücksetzen, man kann es neu wählen
+            self.beispiel = None
+            self.beispiel_wahl.current(0)
         self.root.deiconify()
         self.root.lift()
         self._mensch_freischalten()
@@ -1251,6 +1370,9 @@ def main():
     parser.add_argument("--agent", default="datenbank-analyst", help="an welchen Agenten der Auftrag geht (Name der Definitionsdatei ohne .md)")
     parser.add_argument("--alles-erlauben", action="store_true",
                         help="Keine Freigaben abfragen (lässt sich auch im Fenster umschalten)")
+    parser.add_argument("--beispiel", type=int, choices=range(1, len(BEISPIELE) + 1), default=None,
+                        help="Vorgefertigtes Beispiel vorauswählen: "
+                             + ", ".join(f"{i} = {b.titel}" for i, b in enumerate(BEISPIELE, 1)))
     args = parser.parse_args()
 
     if args.agent not in alle_definitionen():
@@ -1258,7 +1380,7 @@ def main():
         sys.exit(1)
 
     root = tk.Tk()
-    HauptFenster(root, args.agent, args.auftrag, args.alles_erlauben)
+    HauptFenster(root, args.agent, args.auftrag, args.alles_erlauben, args.beispiel)
     root.mainloop()
 
 

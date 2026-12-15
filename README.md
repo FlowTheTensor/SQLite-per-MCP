@@ -283,7 +283,7 @@ Claude sollte jetzt die Datenbank abfragen können!
 
 ### Mittel:
 - "Zeige alle Schüler aus Klasse 10a"
-- "Welche Noten hat Max Mustermann?"
+- "Welche Noten hat Marie Hartmann?"
 - "Wer unterrichtet Informatik?"
 
 ### Fortgeschritten:
