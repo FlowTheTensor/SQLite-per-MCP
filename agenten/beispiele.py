@@ -3,14 +3,14 @@ Vorgefertigte Beispiele für llm_spielen.py – zum "Durchklicken".
 
 Ein Beispiel ist ein kompletter Lauf, Schritt für Schritt aufgeschrieben:
 was der Mensch eintippt, was du als LLM antwortest und wo der Mensch freigeben muss.
-Wählt man im Hauptfenster ein Beispiel aus, steht in jedem Fenster schon die passende
+Wählt man im Reiter »Mensch« ein Beispiel aus, steht in jedem Reiter schon die passende
 Eingabe im Feld. Man liest sie, versteht sie und drückt Enter. Ändern darf man sie trotzdem.
 
 Ein Schritt ist ein Tupel (wer, agent, eingabe, erklaerung):
-    wer = "auftrag"   der Mensch gibt den Auftrag (Hauptfenster, Feld »Mensch«)
-          "llm"       du als LLM von <agent> (Agenten-Fenster)
-          "mensch"    der Mensch beantwortet eine Rückfrage (Hauptfenster)
-          "freigabe"  der Mensch klickt im Freigabe-Dialog auf Ja (keine Eingabe)
+    wer = "auftrag"   der Mensch gibt den Auftrag (Reiter »Mensch«)
+          "llm"       du als LLM von <agent> (Reiter des Agenten)
+          "mensch"    der Mensch beantwortet eine Rückfrage (Reiter »Mensch«)
+          "freigabe"  der Mensch klickt bei der Freigabe auf »✔ Erlauben« (keine Eingabe)
 
 Die Zahlen in den Endantworten passen zur frisch erzeugten Datenbank
 (python create_database.py). Wer schon Noten eingetragen hat, setzt sie vorher zurück.
@@ -59,7 +59,7 @@ NOTE_EINTRAGEN = Beispiel(
         ("llm", "datenbank-analyst",
          "tool query_database {\"query\": \"SELECT id, vorname, nachname, klasse FROM schueler "
          "WHERE vorname = 'Marie' AND klasse = '10a'\"}",
-         "Jetzt bist du der datenbank-analyst (neues Fenster, eigener Kontext). Zuerst Maries id."),
+         "Jetzt bist du der datenbank-analyst (eigener Reiter, eigenes LLM, eigener Kontext). Zuerst Maries id."),
         ("llm", "datenbank-analyst",
          "tool query_database {\"query\": \"SELECT id, fach, klasse FROM kurse "
          "WHERE fach = 'Informatik' AND klasse = '10a'\"}",
@@ -92,7 +92,7 @@ NOTE_EINTRAGEN = Beispiel(
          "Marie (18) ist in der 10a, Kurs 2 ist Informatik 10a. Jetzt eintragen. add_grade verändert Daten, "
          "darum fragt der Harness gleich den Menschen."),
         ("freigabe", None, "",
-         "Freigabe (S2): Im Dialog auf »Ja« klicken. Erst dann führt der Harness add_grade aus."),
+         "Freigabe (S2): Auf »✔ Erlauben« klicken. Erst dann führt der Harness add_grade aus."),
         ("llm", "notenverwalter",
          "Eingetragen: Note 2,0 (mündlich) für Marie Hartmann (10a, schueler_id 18) in Informatik (kurs_id 2).",
          "Endantwort des notenverwalters an den koordinator."),
@@ -107,7 +107,7 @@ NOTE_EINTRAGEN = Beispiel(
         ("llm", "datenbank-analyst",
          "tool query_database {\"query\": \"SELECT COUNT(*) AS anzahl, ROUND(AVG(note), 2) AS schnitt "
          "FROM noten WHERE schueler_id = 18 AND kurs_id = 2\"}",
-         "Der datenbank-analyst ist NEU gestartet: Sein Fenster ist leer, er weiß nichts mehr vom ersten Auftrag. "
+         "Der datenbank-analyst ist NEU gestartet: Sein Reiter ist leer, er weiß nichts mehr vom ersten Auftrag. "
          "Alles Nötige steht im neuen Auftrag."),
         ("llm", "datenbank-analyst",
          "Der aktuelle Notenschnitt von Marie Hartmann (schueler_id 18) in Informatik 10a (kurs_id 2) ist 2,23 "

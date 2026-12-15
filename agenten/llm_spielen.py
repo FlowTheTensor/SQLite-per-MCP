@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """
-LLM spielen – in Chat-Fenstern statt im Terminal.
+LLM spielen – in einem Fenster mit Team-Karte statt im Terminal.
 
 Dasselbe wie  python agenten/agent.py --modell mensch,  nur bequemer:
-DU bist das Sprachmodell und antwortest in einem Chat-Fenster.
+DU bist das Sprachmodell und antwortest im Reiter des Agenten.
 
     python agenten/llm_spielen.py
     python agenten/llm_spielen.py --agent notenverwalter
@@ -12,35 +12,40 @@ DU bist das Sprachmodell und antwortest in einem Chat-Fenster.
 
 Beispiele zum Durchklicken
 --------------------------
-    Im Hauptfenster gibt es eine Auswahl »Beispiel«, beim Start ist das erste schon ausgewählt
+    Im Reiter »Mensch« gibt es eine Auswahl »Beispiel«, beim Start ist das erste schon ausgewählt
     (das Team aus koordinator, datenbank-analyst, notenverwalter und pruefer trägt eine Note ein).
     Wählt man dort ein Beispiel (agenten/beispiele.py),
-    steht in jedem Fenster schon die passende Eingabe: der Auftrag, jede LLM-Antwort, die Antwort auf
+    steht in jedem Reiter schon die passende Eingabe: der Auftrag, jede LLM-Antwort, die Antwort auf
     die Rückfrage. Ein 📘-Hinweis erklärt, warum dieser Schritt so aussieht. Man drückt nur noch Enter
     (oder ändert die Eingabe vorher). Bei der Freigabe klickt man selbst auf Ja.
 
-Die Fenster
------------
-    HAUPTFENSTER  "Mensch & Harness"
-        👤 Der Mensch gibt den Auftrag, beantwortet Rückfragen, erteilt Freigaben.
-        ⚙  Graue Zeilen zeigen, was der Harness gerade tut.
+Ein Fenster für alles
+---------------------
+    OBEN   die TEAM-KARTE: alle Agenten (aus agenten/definitionen/), der Mensch und der MCP-Server,
+           mit Pfeilen: Wer darf wen beauftragen (orange)? Wer darf in die Datenbank (grün)?
+           Während des Laufs leuchtet auf, wer gerade dran ist, und Delegationen erscheinen
+           als dicke Pfeile hin (📨) und gestrichelte Pfeile zurück (↩).
+           Klick auf einen Agenten: vor dem Lauf »Auftrag an« diesen Agenten, im Lauf zu seinem Reiter.
 
-    EIN FENSTER PRO AGENT  "🤖 <agent> – du bist das LLM"
-        Genau das, was der Harness diesem Agenten zeigt: System-Prompt, Tools, Verlauf.
-        Unten gibst DU als LLM die Antwort ein.
+    DARUNTER  Reiter
+        👤 Mensch & Harness   Auftrag, Rückfragen, Freigaben (Ja/Nein-Knöpfe), Ergebnis.
+                              Graue Zeilen zeigen, was der Harness gerade tut.
+        🤖 <agent>            ein Reiter pro Agent: genau das, was der Harness diesem Agenten zeigt
+                              (System-Prompt, Tools, Verlauf). Unten gibst DU als LLM die Antwort ein.
+        ❓ Hilfe              So spielst du das LLM, mit anklickbaren Beispielen.
 
-    Delegiert ein Agent (delegiere_an_X), öffnet sich das Fenster von X und kommt nach vorn.
-    Ist X fertig, kommt das Fenster des Auftraggebers wieder nach vorn.
-    Wird X ein zweites Mal beauftragt, wird sein Fenster geleert: neues Gedächtnis!
-    So sieht man: Jeder Agent hat seinen EIGENEN Kontext – den baut der Harness für ihn.
+    Delegiert ein Agent (delegiere_an_X), bekommt X einen eigenen Reiter, und der wird angezeigt.
+    Ist X fertig, springt die Anzeige zurück zum Auftraggeber.
+    Wird X ein zweites Mal beauftragt, wird sein Reiter geleert: neues Gedächtnis!
+    So sieht man: Jeder Agent hat sein EIGENES LLM mit eigenem Kontext – den baut der Harness für ihn.
 
 Wer spricht mit wem?
 --------------------
 
-    ┌── Hauptfenster (Mensch) ──┐   ┌── Agenten-Fenster (DU als LLM) ──┐
-    │ Auftrag, Rückfrage,       │   │ Kontext des Agenten, Tool-Wünsche, │
-    │ Freigabe, Ergebnis        │   │ Endantwort                         │
-    └───────────┬───────────────┘   └──────────────┬─────────────────────┘
+    ┌── Reiter Mensch ──────────┐   ┌── Reiter eines Agenten (DU als LLM) ──┐
+    │ Auftrag, Rückfrage,       │   │ Kontext des Agenten, Tool-Wünsche,     │
+    │ Freigabe, Ergebnis        │   │ Endantwort                             │
+    └───────────┬───────────────┘   └──────────────┬─────────────────────────┘
                 │   beide über Warteschlangen      │      (tkinter, Haupt-Thread)
                 ▼                                  ▼
     ┌──────────── Harness (eigener Thread) ─────────────────┐
@@ -64,13 +69,14 @@ Warum zwei Threads?
         _antworten  Fenster -> Harness   "Das hat der Mensch / das LLM eingegeben"
 
 Aufbau der Datei:
-    1. Hilfetext          – was im Hilfe-Fenster steht
+    1. Hilfetext          – was im Reiter »❓ Hilfe« steht
     2. FensterLLM         – das "Gehirn": schickt den Kontext ans Agenten-Fenster und wartet auf dich
     3. FensterMensch      – Mensch-Maschine-Schnittstellen S2, S3, S5 im Hauptfenster
     4. FensterProtokoll   – Harness-Meldungen zusätzlich als graue Zeilen im Hauptfenster
-    5. Verlauf            – ein Chat mit Sprechblasen (benutzen beide Fensterarten)
-    6. AgentFenster       – ein Fenster pro Agent: Kontext + LLM-Eingabe
-    7. HauptFenster       – Mensch & Harness, startet den Lauf
+    5. Verlauf            – ein Chat mit Sprechblasen (benutzen Mensch- und Agenten-Reiter)
+    6. AgentFenster       – ein Reiter pro Agent: Kontext + LLM-Eingabe (Name von früher)
+    6b. TeamKarte         – oben im Fenster: alle Agenten mit Pfeilen, live hervorgehoben
+    7. HauptFenster       – das eine Fenster: Team-Karte, Reiter, startet den Lauf
     8. Start
 
 Benötigt keine weiteren Pakete: tkinter gehört zu Python.
@@ -86,7 +92,7 @@ import threading
 import tkinter as tk
 import webbrowser
 from pathlib import Path
-from tkinter import messagebox, simpledialog, ttk
+from tkinter import messagebox, ttk
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -99,15 +105,15 @@ from harness.llm import als_llm_antwort, zerlege_llm_eingabe
 # 1. Hilfetext
 # ============================================================================
 # Aufbau: Liste von (Art, Text).  Art ist "h1", "h2", "text", "code" oder "hinweis".
-# Zeilen der Art "code" kann man im Hilfe-Fenster anklicken: Dann landen sie im LLM-Eingabefeld
+# Zeilen der Art "code" kann man im Hilfe-Reiter anklicken: Dann landen sie im LLM-Eingabefeld
 # des Agenten, der gerade dran ist.
 HILFE = [
     ("h1", "So spielst du das LLM"),
-    ("text", "Du bist jetzt das Sprachmodell (LLM) eines Agenten. Jeder Agent hat sein EIGENES Fenster. "
-             "Darin siehst du genau das, was ein echtes LLM sehen würde:\n"
+    ("text", "Du bist jetzt das Sprachmodell (LLM) eines Agenten. Jeder Agent hat sein EIGENES LLM und "
+             "einen eigenen Reiter. Darin siehst du genau das, was ein echtes LLM sehen würde:\n"
              "  • rechts »Das sieht das LLM«: den System-Prompt und deine Tools\n"
              "  • im Chat: den Auftrag und die Ergebnisse deiner Tool-Aufrufe\n\n"
-             "Im Hauptfenster »Mensch & Harness« sitzt der Mensch: Er gibt den Auftrag, beantwortet "
+             "Oben zeigt die Team-Karte alle Agenten und wer wen beauftragen darf. Im Reiter »👤 Mensch & Harness« sitzt der Mensch: Er gibt den Auftrag, beantwortet "
              "Rückfragen und erteilt Freigaben. Dort siehst du auch, was der Harness gerade tut.\n\n"
              "Wichtig: Als LLM kannst du NICHTS selbst ausführen. Du kannst nur aufschreiben, was du gern "
              "hättest. Ausführen tut das der Harness, und vorher prüft er, ob du das darfst."),
@@ -163,18 +169,18 @@ HILFE = [
              "SQL: SELECT k.klasse, k.fach, ROUND(AVG(n.note),2) … GROUP BY k.klasse, k.fach"),
 
     ("h2", "Beispiel zum Durchklicken: das Team trägt eine Note ein"),
-    ("text", "Beim Start ist im Hauptfenster unter »📘 Beispiel« schon »" + BEISPIELE[0].titel + "« ausgewählt. "
-             "Dann steht in jedem Fenster die passende Eingabe, und ein 📘-Hinweis erklärt den Schritt. "
-             "Du drückst nur Enter, bei der Freigabe klickst du auf Ja.\n"
+    ("text", "Beim Start ist im Reiter »Mensch« unter »📘 Beispiel« schon »" + BEISPIELE[0].titel + "« ausgewählt. "
+             "Dann steht in jedem Reiter die passende Eingabe, und ein 📘-Hinweis erklärt den Schritt. "
+             "Du drückst nur Enter, bei der Freigabe klickst du auf »✔ Erlauben«.\n"
              "Alle LLM-Schritte (anklicken fügt sie ins Feld des Agenten ein, der gerade dran ist):"),
     *[eintrag for wer, agent, eingabe, _erkl in BEISPIELE[0].schritte if wer == "llm"
       for eintrag in (("text", f"als {agent}:"), ("code", eingabe.replace("\n", " ")))],
 
     ("h2", "Beispiele für besondere Tools"),
-    ("text", "Diese Tools hat nicht jeder Agent. Schau rechts im Agenten-Fenster nach, ob du sie hast."),
+    ("text", "Diese Tools hat nicht jeder Agent. Schau rechts im Reiter des Agenten nach, ob du sie hast."),
     ("text", "Den Menschen zurückfragen (wenn der Auftrag unklar ist) – z. B. koordinator, notenverwalter:"),
     ("code", 'tool frage_mensch {"frage": "Für welche Klasse und welches Fach soll die Übersicht sein?"}'),
-    ("text", "   ← Das Hauptfenster kommt nach vorn, und der Mensch antwortet dort im Feld »Mensch«. "
+    ("text", "   ← Der Reiter »Mensch« wird angezeigt, und der Mensch antwortet dort im Feld »Mensch«. "
              "Seine Antwort kommt als Tool-Ergebnis zu dir.\n\n"
              "Eine Note eintragen – nur notenverwalter, und nur mit Freigabe durch einen Menschen:"),
     ("code", 'tool add_grade {"schueler_id": 18, "kurs_id": 2, "note": 2.0, "art": "mündlich"}'),
@@ -184,29 +190,29 @@ HILFE = [
     ("code", 'tool delegiere_an_datenbank-analyst {"auftrag": "Berechne den Notendurchschnitt der Klasse 10a '
              'in Informatik und gib die verwendete SQL-Abfrage mit an."}'),
 
-    ("h2", "Mehrere Agenten: ein Fenster pro Agent"),
+    ("h2", "Mehrere Agenten: ein Reiter pro Agent"),
     ("text", "Startest du als koordinator, spielst du nacheinander MEHRERE Agenten. Umschalten musst du "
              "dabei nie – das macht der Harness:\n\n"
-             "  1. Im Fenster »koordinator« schreibst du  tool delegiere_an_datenbank-analyst {\"auftrag\": \"…\"}\n"
-             "  2. 🔀 Der Harness startet den datenbank-analyst. Sein EIGENES Fenster öffnet sich und kommt nach "
-             "vorn.\n     Ab jetzt bist du der datenbank-analyst. Er kennt nur den Auftrag (📨), nicht den Verlauf "
-             "des Koordinators.\n     Das Fenster des Koordinators wartet so lange (⏳).\n"
+             "  1. Im Reiter »koordinator« schreibst du  tool delegiere_an_datenbank-analyst {\"auftrag\": \"…\"}\n"
+             "  2. 🔀 Der Harness startet den datenbank-analyst. Sein EIGENER Reiter erscheint, und auf der "
+             "Team-Karte leuchtet der Pfeil 📨 auf.\n     Ab jetzt bist du der datenbank-analyst. Er kennt nur den Auftrag (📨), nicht den Verlauf "
+             "des Koordinators.\n     Der Reiter des Koordinators wartet so lange (⏳).\n"
              "  3. Als datenbank-analyst arbeitest du ganz normal mit Tools und gibst am Ende eine ENDANTWORT.\n"
-             "  4. 🔙 Das Fenster »koordinator« kommt wieder nach vorn. Die Endantwort des Analysten steht dort\n"
-             "     als Tool-Ergebnis (🔧 »Antwort von datenbank-analyst«). Das Analysten-Fenster bleibt zum "
+             "  4. 🔙 Der Reiter »koordinator« wird wieder angezeigt (auf der Karte: ↩ Ergebnis). Die Endantwort des Analysten steht dort\n"
+             "     als Tool-Ergebnis (🔧 »Antwort von datenbank-analyst«). Der Analysten-Reiter bleibt zum "
              "Nachlesen offen (✔ fertig).\n"
              "  5. Als koordinator delegierst du weiter (z. B. an pruefer) oder gibst die Endantwort an den Menschen.\n\n"
-             "Wird ein Agent ein zweites Mal beauftragt, wird sein Fenster geleert: Er hat ein neues, leeres "
-             "Gedächtnis.\nDie »Kette« oben im Agenten-Fenster zeigt, wer wen beauftragt hat, z. B.  "
+             "Wird ein Agent ein zweites Mal beauftragt, wird sein Reiter geleert: Er hat ein neues, leeres "
+             "Gedächtnis.\nDie »Kette« oben im Reiter des Agenten zeigt, wer wen beauftragt hat, z. B.  "
              "koordinator → datenbank-analyst"),
     ("hinweis", "Genau so arbeitet der Harness mit einem echten LLM: Für jeden Agenten baut er einen eigenen "
-                "Kontext (System-Prompt, Tools, Verlauf) – das sind hier die getrennten Fenster. Das LLM selbst "
+                "Kontext (System-Prompt, Tools, Verlauf) – das sind hier die getrennten Reiter. Das LLM selbst "
                 "»weiß« nicht, dass es gerade die Rolle gewechselt hat; es bekommt einfach einen anderen Kontext."),
 
     ("h2", "Was passiert nach deinem Tool-Wunsch?"),
     ("text", "Der Harness prüft in dieser Reihenfolge (siehe harness/harness.py, _fuehre_aus):\n"
              "  1. frage_mensch?           → Rückfrage an den Menschen\n"
-             "  2. delegiere_an_…?         → anderer Agent startet (eigenes Fenster)\n"
+             "  2. delegiere_an_…?         → anderer Agent startet (eigener Reiter)\n"
              "  3. Tool in deiner Liste?   → wird über MCP ausgeführt\n"
              "  4. Tool mit Freigabe?      → erst den Menschen fragen, dann ausführen\n"
              "  5. alles andere            → BLOCKIERT: »Du hast keine Berechtigung …«\n\n"
@@ -226,8 +232,9 @@ HILFE = [
              "  Umschalt + Enter  neue Zeile (für längere Endantworten)\n"
              "  Tool-Knöpfe       Vorlage ins LLM-Feld einfügen\n"
              "  Klick auf ein Beispiel hier in der Hilfe  → landet im LLM-Feld des Agenten, der dran ist\n"
-             "  ⏹ Abbrechen       (Hauptfenster) stoppt den Lauf – wie Strg+C im Terminal, Schnittstelle S4\n"
-             "  ⏻ Beenden         (jedes Fenster) schließt das ganze Programm – auch mitten im Lauf\n"
+             "  Team-Karte        Klick auf einen Agenten: vor dem Lauf Auftrag an ihn, im Lauf sein Reiter\n"
+             "  ⏹ Abbrechen       stoppt den Lauf – wie Strg+C im Terminal, Schnittstelle S4\n"
+             "  ⏻ Beenden         schließt das ganze Programm – auch mitten im Lauf\n"
              "  Im Terminal läuft das ausführliche Protokoll des Harness mit."),
 ]
 
@@ -313,10 +320,10 @@ class FensterMensch(Mensch):
     """Wie Mensch (harness/mensch.py), nur fragt es im Fenster statt mit input().
 
     S1 Auftrag   -> Feld »Mensch« im Hauptfenster (HauptFenster._mensch_senden)
-    S2 Freigabe  -> Dialogfenster Ja/Nein          (freigabe)
-    S3 Rückfrage -> Feld »Mensch« im Hauptfenster  (rueckfrage)
+    S2 Freigabe  -> Knöpfe Erlauben/Ablehnen       (freigabe)
+    S3 Rückfrage -> Feld »Mensch«                  (rueckfrage)
     S4 Abbruch   -> Knopf ⏹ Abbrechen
-    S5 Ergebnis  -> Ergebnis-Blase im Hauptfenster (ergebnis_zeigen)
+    S5 Ergebnis  -> Ergebnis-Blase im Reiter Mensch (ergebnis_zeigen)
 
     Wer ruft es auf?  Der Harness (harness.py: _fuehre_aus), im Harness-Thread.
     """
@@ -353,6 +360,7 @@ class FensterMensch(Mensch):
     def ergebnis_zeigen(self, text: str):
         h = self.haupt
         h.im_fenster(h.verlauf.blase, "links", "📋 Ergebnis für den Menschen (S5)", text, "ergebnis")
+        h.im_fenster(h.ergebnis_auf_karte)
 
 
 # ============================================================================
@@ -401,7 +409,7 @@ FARBEN = {
     "fehler": "#c62828",
     "grau": "#757575",
 }
-# Jedes Agenten-Fenster bekommt eine eigene Farbe für Kopfzeile und Rahmen
+# Jeder Agenten-Reiter bekommt eine eigene Farbe für Kopfzeile und Rahmen
 AGENTEN_FARBEN = ["#1565c0", "#6a1b9a", "#00838f", "#ad1457", "#5d4037", "#2e7d32"]
 
 SCHRIFT = ("Segoe UI", 10)
@@ -531,7 +539,7 @@ def tool_vorlage(tool: dict) -> str:
 
 
 # ============================================================================
-# 6. AgentFenster – ein Fenster pro Agent (das, was sein LLM sieht)
+# 6. AgentFenster – ein Reiter pro Agent (das, was sein LLM sieht)
 # ============================================================================
 class AgentFenster:
     """Zeigt den Kontext EINES Agenten und nimmt deine Antwort als sein LLM entgegen.
@@ -549,18 +557,9 @@ class AgentFenster:
         self.tool_namen: set[str] = set()
         self.erster_auftrag_gezeigt = False
 
-        self.fenster = tk.Toplevel(haupt.root)
-        self.fenster.title(f"🤖 {name} – du bist das LLM")
-        self.fenster.configure(bg=self.farbe)
-        # Leicht versetzt zum Hauptfenster, jedes weitere Agenten-Fenster ein Stück weiter
-        breite = min(1100, int(haupt.root.winfo_screenwidth() * 0.8))
-        hoehe = min(760, int(haupt.root.winfo_screenheight() * 0.82))
-        x = haupt.root.winfo_rootx() + 60 + 40 * nummer
-        y = haupt.root.winfo_rooty() + 30 + 30 * nummer
-        self.fenster.geometry(f"{breite}x{hoehe}+{x}+{y}")
-        self.fenster.minsize(800, 520)
-        # Schließen versteckt das Fenster nur – der Agent könnte ja noch einmal drankommen
-        self.fenster.protocol("WM_DELETE_WINDOW", self.fenster.withdraw)
+        # Kein eigenes Fenster mehr, sondern ein REITER im Hauptfenster
+        self.fenster = tk.Frame(haupt.reiter, bg=self.farbe)
+        haupt.reiter.add(self.fenster, text=f"🤖 {name}")
 
         innen = tk.Frame(self.fenster, bg=FARBEN["hintergrund"])
         innen.pack(fill="both", expand=True, padx=4, pady=4)  # farbiger Rand = Farbe des Agenten
@@ -575,12 +574,10 @@ class AgentFenster:
     def _kopf_bauen(self, eltern):
         kopf = tk.Frame(eltern, bg=FARBEN["hintergrund"], padx=10, pady=6)
         kopf.pack(fill="x")
-        tk.Label(kopf, text=f"🤖 {self.name}", font=("Segoe UI", 15, "bold"), fg=self.farbe,
+        tk.Label(kopf, text=f"🤖 {self.name}", font=("Segoe UI", 14, "bold"), fg=self.farbe,
                  bg=FARBEN["hintergrund"]).pack(side="left")
-        tk.Button(kopf, text="⏻ Beenden", relief="groove", bg="#f8d7da",
-                  command=self.haupt.beenden).pack(side="right", padx=4)
-        tk.Button(kopf, text="❓ Hilfe", font=SCHRIFT_FETT, bg="#fff3cd", relief="groove",
-                  command=self.haupt.hilfe_oeffnen).pack(side="right", padx=4)
+        tk.Label(kopf, text="  🧠 eigenes LLM, eigener Kontext – das bist DU", font=SCHRIFT,
+                 fg=FARBEN["llm_rand"], bg=FARBEN["hintergrund"]).pack(side="left")
         self.status = tk.Label(kopf, text="", font=SCHRIFT_FETT, bg=FARBEN["hintergrund"])
         self.status.pack(side="right", padx=10)
         self.kette_label = tk.Label(eltern, text="", font=SCHRIFT, fg=FARBEN["wechsel_rand"],
@@ -706,10 +703,8 @@ class AgentFenster:
             # role "assistant" = deine eigenen Antworten -> stehen schon rechts im Chat
 
     def dran(self):
-        """Du bist als dieser Agent dran: Fenster nach vorn, gelber Rahmen, Cursor ins Feld."""
-        self.fenster.deiconify()
-        self.fenster.lift()
-        self.fenster.focus_force()
+        """Du bist als dieser Agent dran: Reiter anzeigen, gelber Rahmen, Cursor ins Feld."""
+        self.haupt.reiter.select(self.fenster)
         self.llm_rahmen.configure(highlightbackground=FARBEN["aktiv"], highlightcolor=FARBEN["aktiv"])
         self.knopf.configure(state="normal")
         self.status.configure(text="🟡 Du bist dran", fg="#b07d00")
@@ -812,11 +807,195 @@ class AgentFenster:
                                      fg=FARBEN["llm_rand"])
 
     def schliessen(self):
+        self.haupt.reiter.forget(self.fenster)
         self.fenster.destroy()
 
 
 # ============================================================================
-# 7. HauptFenster – Mensch & Harness
+# 6b. TeamKarte – alle Agenten auf einen Blick, mit Pfeilen
+# ============================================================================
+class TeamKarte:
+    """Zeichnet oben im Fenster das ganze Team (tk.Canvas), von links nach rechts:
+
+        👤 Mensch  ──Auftrag──►  Agenten, die niemand beauftragt  ──📨──►  ihre Spezialisten  ──►  🔧 MCP-Server
+
+    Woher kommt das Bild?  Nur aus den Definitionsdateien (agenten/definitionen/*.md):
+        delegiert_an        -> orange Pfeile zwischen Agenten
+        tools               -> grüner Pfeil zum MCP-Server (lesen)
+        tools_mit_freigabe  -> zusätzlich »✍ mit Freigabe« (z. B. add_grade)
+    Ändert man eine Definition, ändert sich beim nächsten Start auch die Karte.
+
+    Während des Laufs zeigt die Karte den ZUSTAND jedes Agenten (gelb = dran, ⏳ = wartet,
+    ✔ = fertig) und die gerade laufenden Delegationen als dicke Pfeile.
+    """
+
+    BREITE_KASTEN, HOEHE_KASTEN = 200, 42
+    ZUSTAND = {   # Füllfarbe, Rahmenfarbe, Zeichen
+        "": ("#ffffff", "#9e9e9e", ""),
+        "dran": ("#fff3c4", "#f9a825", "🟡 dran"),
+        "wartet": ("#f5f5f5", "#9e9e9e", "⏳ wartet"),
+        "fertig": ("#e8f5e9", "#2e7d32", "✔ fertig"),
+    }
+
+    def __init__(self, eltern, beim_klick):
+        self.beim_klick = beim_klick
+        self.canvas = tk.Canvas(eltern, height=265, bg="#fbfbfd", highlightthickness=0)
+        self.canvas.bind("<Configure>", lambda e: self.zeichnen())
+        self.definitionen = {}
+        for name in alle_definitionen():
+            try:
+                self.definitionen[name] = lade_definition(name)
+            except Exception:
+                pass
+        self.start = None           # an wen der Mensch den Auftrag gibt
+        self.zustand = {}           # agent -> "", "dran", "wartet", "fertig"
+        self.hin = set()            # laufende Delegationen (von, nach)
+        self.zurueck = set()        # gerade zurückgemeldete Ergebnisse (von, nach)
+        self.ergebnis_an_mensch = False
+        self.lauf_aktiv = False
+
+    # --- Zustand ändern (vom HauptFenster aufgerufen) ---
+    def zuruecksetzen(self, start: str):
+        self.start, self.zustand, self.hin, self.zurueck = start, {}, set(), set()
+        self.ergebnis_an_mensch = False
+        self.zeichnen()
+
+    def setze(self, agent: str, zustand: str):
+        self.zustand[agent] = zustand
+        self.zeichnen()
+
+    def delegation(self, von: str, nach: str):
+        self.zurueck.clear()
+        self.hin.add((von, nach))
+        self.zeichnen()
+
+    def rueckkehr(self, von: str, nach: str):
+        """von (Unteragent) ist fertig, sein Ergebnis geht an nach (Auftraggeber)."""
+        self.hin.discard((nach, von))
+        self.zurueck = {(von, nach)}
+        self.zeichnen()
+
+    # --- Aufbau: welcher Agent steht in welcher Spalte? ---
+    def _spalten(self) -> list[list[str]]:
+        namen = list(self.definitionen)
+        beauftragt = {z for d in self.definitionen.values() for z in d.delegiert_an}
+        tiefe = {n: 0 for n in namen if n not in beauftragt}
+        # Breitensuche: Spezialisten stehen eine Spalte rechts von ihrem Auftraggeber
+        offen = list(tiefe)
+        while offen:
+            n = offen.pop(0)
+            for z in self.definitionen[n].delegiert_an:
+                if z in self.definitionen and tiefe.get(z, -1) < tiefe[n] + 1 and tiefe[n] < len(namen):
+                    tiefe[z] = tiefe[n] + 1
+                    offen.append(z)
+        spalten = [[] for _ in range(max(tiefe.values(), default=0) + 1)]
+        for n in namen:
+            spalten[tiefe.get(n, 0)].append(n)
+        # Agenten ohne Auftraggeber, die selbst niemanden beauftragen, stehen neben den Spezialisten
+        if len(spalten) > 1:
+            for n in [n for n in spalten[0] if not self.definitionen[n].delegiert_an]:
+                spalten[0].remove(n)
+                spalten[1].append(n)
+        return [sp for sp in spalten if sp]
+
+    # --- Zeichnen ---
+    def zeichnen(self):
+        c = self.canvas
+        c.delete("all")
+        breite = max(c.winfo_width(), 900)
+        hoehe = max(c.winfo_height(), 200) - 18       # unten Platz für die Legende
+        spalten = self._spalten()
+        n_spalten = len(spalten) + 2                      # + Mensch links, MCP-Server rechts
+        abstand = breite / n_spalten
+        pos = {}                                          # name -> (x_mitte, y_mitte)
+        pos["👤 Mensch"] = (abstand * 0.5, hoehe / 2)
+        for i, sp in enumerate(spalten):
+            for j, name in enumerate(sp):
+                pos[name] = (abstand * (i + 1.5), hoehe * (j + 1) / (len(sp) + 1))
+        pos["🔧 MCP"] = (abstand * (n_spalten - 0.5), hoehe / 2)
+        bk, hk = self.BREITE_KASTEN / 2, self.HOEHE_KASTEN / 2
+
+        def pfeil(von, nach, farbe, dicke=1.5, strich=None, text="", versatz=0):
+            (x1, y1), (x2, y2) = pos[von], pos[nach]
+            x1 += bk if von not in ("👤 Mensch",) else 55
+            x2 -= bk if nach not in ("🔧 MCP",) else 65
+            y1, y2 = y1 + versatz, y2 + versatz
+            c.create_line(x1, y1, x2, y2, arrow="last", fill=farbe, width=dicke, dash=strich,
+                          arrowshape=(10 + dicke * 2, 12 + dicke * 2, 4 + dicke))
+            if text:  # Beschriftung im ersten Drittel des Pfeils, etwas darüber
+                c.create_text(x1 + (x2 - x1) * 0.35, y1 + (y2 - y1) * 0.35 - 11, text=text, fill=farbe,
+                              font=SCHRIFT_FETT)
+
+        def zurueck_pfeil(von, nach, farbe, text):
+            """Gestrichelter Pfeil von rechts (Unteragent) nach links (Auftraggeber)."""
+            (x1, y1), (x2, y2) = pos[von], pos[nach]
+            x1 -= bk
+            x2 += bk if nach != "👤 Mensch" else 55
+            # als Bogen UNTER dem Hinweg, damit man Hin- und Rückweg auseinanderhalten kann
+            tief = max(y1, y2) + 38
+            c.create_line(x1, y1 + 6, (x1 + x2) / 2, tief, x2, y2 + 6, smooth=True, arrow="last", fill=farbe,
+                          width=3, dash=(7, 4), arrowshape=(16, 18, 7))
+            c.create_text((x1 + x2) / 2, tief - 2, text=text, fill=farbe, font=SCHRIFT_FETT,
+                          anchor="n")
+
+        # 1) Pfeile aus den Definitionen (dünn) – was ist ERLAUBT?
+        for name, d in self.definitionen.items():
+            for ziel in d.delegiert_an:
+                if ziel in pos:
+                    pfeil(name, ziel, "#f0b27a")
+            if d.tools or d.tools_mit_freigabe:
+                pfeil(name, "🔧 MCP", "#a5d6a7")
+        for name in spalten[0]:
+            pfeil("👤 Mensch", name, "#e1bee7")
+
+        # 2) Was passiert GERADE? (dick)
+        if self.start in pos:
+            pfeil("👤 Mensch", self.start, FARBEN["mensch_rand"], 3, text="Auftrag")
+        for von, nach in self.hin:
+            if von in pos and nach in pos:
+                pfeil(von, nach, "#ea580c", 3.5, text="📨 delegiert")
+        for von, nach in self.zurueck:
+            if von in pos and nach in pos:
+                zurueck_pfeil(von, nach, "#ea580c", "↩ Ergebnis")
+        if self.ergebnis_an_mensch and self.start in pos:
+            zurueck_pfeil(self.start, "👤 Mensch", FARBEN["mensch_rand"], "✅ Ergebnis")
+
+        # 3) Kästen
+        x, y = pos["👤 Mensch"]
+        c.create_oval(x - 55, y - 30, x + 55, y + 30, fill=FARBEN["mensch"], outline=FARBEN["mensch_rand"], width=2)
+        c.create_text(x, y, text="👤 Mensch\n(du)", font=SCHRIFT_FETT, fill=FARBEN["mensch_rand"], justify="center")
+        x, y = pos["🔧 MCP"]
+        c.create_rectangle(x - 65, y - 34, x + 65, y + 34, fill=FARBEN["tool"], outline=FARBEN["tool_rand"], width=2)
+        c.create_text(x, y, text="🔧 MCP-Server\nsrc/index.py\n🗄 schule.db", font=SCHRIFT_FETT,
+                      fill=FARBEN["tool_rand"], justify="center")
+
+        for name, d in self.definitionen.items():
+            x, y = pos[name]
+            fuellung, rand, zeichen = self.ZUSTAND[self.zustand.get(name, "")]
+            dicke = 4 if self.zustand.get(name) == "dran" else 2 if name == self.start else 1.5
+            marke = f"kasten_{name}"
+            c.create_rectangle(x - bk, y - hk, x + bk, y + hk, fill=fuellung, outline=rand, width=dicke,
+                               tags=(marke,))
+            zeile2 = "🧠 eigenes LLM"
+            if d.tools_mit_freigabe:
+                zeile2 += "  ✍ mit Freigabe"
+            elif not d.tools and not d.delegiert_an:
+                zeile2 += "  · keine Tools"
+            c.create_text(x, y - 9, text=f"🤖 {name}", font=SCHRIFT_FETT, tags=(marke,))
+            c.create_text(x, y + 10, text=zeichen or zeile2, font=SCHRIFT_KLEIN,
+                          fill=rand if zeichen else FARBEN["grau"], tags=(marke,))
+            c.tag_bind(marke, "<Button-1>", lambda e, n=name: self.beim_klick(n))
+            c.tag_bind(marke, "<Enter>", lambda e: c.configure(cursor="hand2"))
+            c.tag_bind(marke, "<Leave>", lambda e: c.configure(cursor=""))
+
+        # Legende
+        c.create_text(8, hoehe + 14, anchor="sw", font=SCHRIFT_KLEIN, fill=FARBEN["grau"],
+                      text="lila: Auftrag vom Menschen · orange: darf beauftragen (dick = läuft, gestrichelt = Ergebnis "
+                           "zurück) · grün: darf in die Datenbank · Klick auf einen Agenten: Auftrag an ihn bzw. sein Reiter")
+
+
+# ============================================================================
+# 7. HauptFenster – das eine Fenster: Team-Karte, Reiter für Mensch und Agenten
 # ============================================================================
 OHNE_BEISPIEL = "– kein Beispiel (eigener Auftrag) –"
 
@@ -836,22 +1015,33 @@ class HauptFenster:
         self.lauf_aktiv = False
         self.harness_zeilen_zeigen = True  # normale Variable, damit der Harness-Thread sie lesen darf
 
-        self.agenten: dict[str, AgentFenster] = {}  # ein Fenster pro Agent
+        self.agenten: dict[str, AgentFenster] = {}  # ein Reiter pro Agent
         self.aktiver_agent: str | None = None
         self.weg_datei = None
         self.hilfe_fenster = None
 
-        root.title("LLM spielen – Mensch & Harness")
-        breite = min(1000, int(root.winfo_screenwidth() * 0.75))
-        hoehe = min(760, int(root.winfo_screenheight() * 0.82))
-        root.geometry(f"{breite}x{hoehe}+20+20")
-        root.minsize(760, 500)
+        root.title("LLM spielen – Mensch, Harness und Agenten-Team")
+        breite = min(1400, int(root.winfo_screenwidth() * 0.92))
+        hoehe = min(940, int(root.winfo_screenheight() * 0.9))
+        root.geometry(f"{breite}x{hoehe}+10+10")
+        root.minsize(980, 700)
         root.configure(bg=FARBEN["hintergrund"])
 
-        # Unten VOR der Mitte einpacken, damit das Mensch-Feld bei kleinem Fenster sichtbar bleibt
+        # Aufbau von oben nach unten: Knopfleiste, Team-Karte, Reiter. Die Statuszeile kommt
+        # VOR den Reitern in die Packliste (unten verankert), damit sie immer sichtbar bleibt.
         self._oben_bauen(alles_erlauben)
+        self.status = tk.Label(root, text="", anchor="w", font=SCHRIFT_KLEIN, fg=FARBEN["grau"],
+                               bg=FARBEN["hintergrund"], padx=10)
+        self.status.pack(side="bottom", fill="x", pady=(0, 4))
+        self.karte = TeamKarte(root, self._karte_klick)
+        self.karte.canvas.pack(fill="x", padx=10, pady=(0, 4))
+        self.reiter = ttk.Notebook(root)
+        self.reiter.pack(fill="both", expand=True, padx=10)
+        self.mensch_reiter = tk.Frame(self.reiter, bg=FARBEN["hintergrund"])
+        self.reiter.add(self.mensch_reiter, text="👤 Mensch & Harness")
         self._unten_bauen(agent)
         self._mitte_bauen()
+        self.karte.zuruecksetzen(agent)
 
         root.protocol("WM_DELETE_WINDOW", self._schliessen)
         root.after(50, self._auftraege_abarbeiten)
@@ -882,8 +1072,8 @@ class HauptFenster:
 
         zeile2 = tk.Frame(self.root, bg=FARBEN["hintergrund"], padx=10)
         zeile2.pack(fill="x")
-        tk.Label(zeile2, text="Die Agenten (= du als LLM) bekommen eigene Fenster.", font=SCHRIFT_KLEIN,
-                 fg=FARBEN["grau"], bg=FARBEN["hintergrund"]).pack(side="left")
+        tk.Label(zeile2, text="Oben das Team, darunter ein Reiter pro Agent: Dort spielst du sein LLM.",
+                 font=SCHRIFT_KLEIN, fg=FARBEN["grau"], bg=FARBEN["hintergrund"]).pack(side="left")
         self.alles_erlauben = tk.BooleanVar(value=alles_erlauben)
         tk.Checkbutton(zeile2, text="Alles erlauben (keine Freigaben)", variable=self.alles_erlauben,
                        bg=FARBEN["hintergrund"]).pack(side="right", padx=8)
@@ -892,18 +1082,14 @@ class HauptFenster:
                        bg=FARBEN["hintergrund"], command=self._zeilen_umschalten).pack(side="right", padx=8)
 
     def _mitte_bauen(self):
-        self.verlauf = Verlauf(self.root)
-        self.verlauf.rahmen.pack(fill="both", expand=True, padx=10, pady=(6, 0))
+        self.verlauf = Verlauf(self.mensch_reiter)
+        self.verlauf.rahmen.pack(fill="both", expand=True, padx=4, pady=(4, 0))
 
     def _unten_bauen(self, agent: str):
-        # Beide unten verankert: zuerst die Statuszeile (ganz unten), darüber das Mensch-Feld
-        self.status = tk.Label(self.root, text="", anchor="w", font=SCHRIFT_KLEIN, fg=FARBEN["grau"],
-                               bg=FARBEN["hintergrund"], padx=10)
-        self.status.pack(side="bottom", fill="x", pady=(0, 4))
-
-        self.mensch_rahmen = tk.Frame(self.root, bg=FARBEN["mensch"], highlightthickness=3,
+        # Unten im Reiter verankert, damit das Mensch-Feld bei kleinem Fenster sichtbar bleibt
+        self.mensch_rahmen = tk.Frame(self.mensch_reiter, bg=FARBEN["mensch"], highlightthickness=3,
                                       highlightbackground=FARBEN["inaktiv"], padx=8, pady=6)
-        self.mensch_rahmen.pack(side="bottom", fill="x", padx=10, pady=8)
+        self.mensch_rahmen.pack(side="bottom", fill="x", padx=4, pady=6)
         tk.Label(self.mensch_rahmen, text="👤 MENSCH", font=("Segoe UI", 11, "bold"),
                  fg=FARBEN["mensch_rand"], bg=FARBEN["mensch"]).pack(anchor="w")
 
@@ -927,11 +1113,29 @@ class HauptFenster:
         self.agent_wahl = ttk.Combobox(zeile, values=alle_definitionen(), state="readonly", width=18)
         self.agent_wahl.set(agent)
         self.agent_wahl.pack(side="left", padx=(4, 8))
-        self.agent_wahl.bind("<<ComboboxSelected>>", lambda e: self._agent_info_zeigen())
+        self.agent_wahl.bind("<<ComboboxSelected>>", lambda e: self._start_agent_gewaehlt())
         self.agent_info = tk.Label(zeile, text="", font=SCHRIFT_KLEIN, fg=FARBEN["grau"], bg=FARBEN["mensch"],
                                    anchor="w", justify="left", wraplength=560)
         self.agent_info.pack(side="left", fill="x")
         self._agent_info_zeigen()
+
+        # S2: Freigabe direkt hier im Reiter (kein eigenes Dialogfenster). Nur sichtbar, wenn nötig.
+        self.freigabe_rahmen = tk.Frame(self.mensch_rahmen, bg="#fff3e0", highlightthickness=2,
+                                        highlightbackground=FARBEN["warnung"], padx=8, pady=6)
+        self.freigabe_text = tk.Label(self.freigabe_rahmen, text="", font=SCHRIFT_FETT, bg="#fff3e0",
+                                      fg=FARBEN["warnung"], justify="left", anchor="w", wraplength=1000)
+        self.freigabe_text.pack(anchor="w", fill="x")
+        zeile_f = tk.Frame(self.freigabe_rahmen, bg="#fff3e0")
+        zeile_f.pack(fill="x", pady=(4, 0))
+        self.freigabe_ja = tk.Button(zeile_f, text="✔ Erlauben", bg="#c8e6c9", font=SCHRIFT_FETT,
+                                     command=lambda: self._freigabe_antwort(True))
+        self.freigabe_ja.pack(side="left")
+        tk.Button(zeile_f, text="✘ Ablehnen", bg="#ffcdd2", font=SCHRIFT_FETT,
+                  command=lambda: self._freigabe_antwort(False)).pack(side="left", padx=8)
+        tk.Label(zeile_f, text="Begründung bei Ablehnung (optional):", bg="#fff3e0",
+                 font=SCHRIFT_KLEIN).pack(side="left", padx=(12, 4))
+        self.freigabe_grund = tk.Entry(zeile_f, width=40)
+        self.freigabe_grund.pack(side="left", fill="x", expand=True)
 
         self.mensch_hinweis = tk.Label(self.mensch_rahmen, text="", font=SCHRIFT, bg=FARBEN["mensch"],
                                        justify="left", anchor="w", wraplength=800)
@@ -995,6 +1199,7 @@ class HauptFenster:
     def _lauf_starten(self, auftrag: str):
         agent = self.agent_wahl.get()
         self.lauf_aktiv = True
+        self.karte.zuruecksetzen(agent)
         self._antworten = queue.Queue()  # frische Warteschlange, damit kein alter Abbruch übrig ist
         self.weg_datei = None
         if not self.beispiel:
@@ -1048,15 +1253,24 @@ class HauptFenster:
             self.agenten[agent] = AgentFenster(self, agent, len(self.agenten))
         fenster = self.agenten[agent]
 
-        # Andere Fenster und das Hauptfenster über den Wechsel informieren
+        # Team-Karte: Wer ist dran, wer wartet, welche Delegation läuft?
+        if art in ("hin", "neu") and len(kette) > 1:
+            self.karte.delegation(kette[-2], agent)
+            self.karte.setze(kette[-2], "wartet")
+        elif art == "zurueck" and vorher:
+            self.karte.rueckkehr(vorher, agent)
+            self.karte.setze(vorher, "fertig")
+        self.karte.setze(agent, "dran")
+
+        # Andere Reiter und den Reiter des Menschen über den Wechsel informieren
         if art == "hin":
             self.agenten[vorher].warten(f"⏳ wartet auf {agent}")
             self.agenten[vorher].verlauf.kasten(
                 f"⏳ Du hast an {agent} delegiert",
-                f"Der Harness hat {agent} gestartet – in einem eigenen Fenster.\n"
-                f"Dieses Fenster wartet, bis {agent} fertig ist. Dann geht es hier weiter.")
+                f"Der Harness hat {agent} gestartet – mit eigenem Reiter und eigenem LLM.\n"
+                f"Dieser Reiter wartet, bis {agent} fertig ist. Dann geht es hier weiter.")
             self.verlauf.kasten(f"🔀 Harness startet {agent}",
-                                f"Auftrag von {vorher}. {agent} bekommt ein eigenes Fenster mit eigenem Kontext.\n"
+                                f"Auftrag von {vorher}. {agent} bekommt einen eigenen Reiter mit eigenem Kontext.\n"
                                 f"Kette: {'  →  '.join(kette)}")
         elif art == "neu":
             if vorher in self.agenten and vorher != agent:
@@ -1064,7 +1278,7 @@ class HauptFenster:
             fenster.neu_starten()
             self.verlauf.kasten(f"🔀 Harness startet {agent} NEU",
                                 f"Auftrag von {kette[-2] if len(kette) > 1 else 'dem Menschen'}. "
-                                f"Sein Fenster wird geleert: neues Gedächtnis.")
+                                f"Sein Reiter wird geleert: neues Gedächtnis.")
         elif art == "zurueck":
             if vorher in self.agenten:
                 self.agenten[vorher].warten("✔ fertig – Endantwort abgegeben")
@@ -1073,7 +1287,7 @@ class HauptFenster:
             self.verlauf.kasten(f"🔙 {vorher} ist fertig – zurück zu {agent}", f"Kette: {'  →  '.join(kette)}")
         elif art == "start":
             self.verlauf.kasten(f"▶ Harness startet {agent}",
-                                f"{agent} bekommt ein eigenes Fenster. Dort spielst du sein LLM.")
+                                f"{agent} bekommt einen eigenen Reiter. Dort spielst du sein LLM.")
 
         fenster.kontext_zeigen(system, tools, aufruf, kette)
         fenster.nachrichten_zeigen(neue_nachrichten, kette, erster_auftrag_vom_menschen=(art == "start"))
@@ -1083,7 +1297,7 @@ class HauptFenster:
         self._warte_auf = ("llm", agent)
         self._mensch_sperren()
         self.agenten[agent].dran()
-        self._status(f"🤖 Du bist dran – als LLM von {agent} (in seinem Fenster).")
+        self._status(f"🤖 Du bist dran – als LLM von {agent} (in seinem Reiter).")
         schritt = self._beispiel_schritt("llm", agent)
         if schritt:
             self.agenten[agent].vorlage_einfuegen(schritt[2])
@@ -1097,10 +1311,9 @@ class HauptFenster:
             self._warte_auf = ("mensch", agent)
             if agent in self.agenten:
                 self.agenten[agent].warten("⏳ wartet auf den Menschen (Hauptfenster)")
-            # Hauptfenster nach vorn: Jetzt ist der Mensch dran, nicht das LLM
-            self.root.deiconify()
-            self.root.lift()
-            self.root.focus_force()
+                self.karte.setze(agent, "wartet")
+            # Reiter des Menschen anzeigen: Jetzt ist der Mensch dran, nicht das LLM
+            self.reiter.select(self.mensch_reiter)
         self.mensch_rahmen.configure(highlightbackground=FARBEN["aktiv"], highlightcolor=FARBEN["aktiv"])
         self.mensch_knopf.configure(state="normal")
         self.mensch_hinweis.configure(text=hinweis or "Schreibe deinen Auftrag an den Agenten.")
@@ -1141,25 +1354,28 @@ class HauptFenster:
             self._status("Der Mensch ist gerade nicht dran. Achte auf den gelben Rahmen.")
 
     def freigabe_dialog(self, agent: str, beschreibung: str):
-        """S2: Ja/Nein-Dialog. Das Ergebnis geht über die Warteschlange zurück an den Harness."""
+        """S2: Ja/Nein direkt im Reiter des Menschen. Die Antwort geht über die Warteschlange an den Harness."""
         if agent in self.agenten:
             self.agenten[agent].warten("⏳ wartet auf die Freigabe des Menschen")
-        self.root.deiconify()
-        self.root.lift()
+            self.karte.setze(agent, "wartet")
+        self.reiter.select(self.mensch_reiter)
         self._status("⚠ Der Harness fragt den Menschen um Erlaubnis …")
+        self._freigabe_agent = agent
+        self.freigabe_text.configure(text=f"⚠ FREIGABE NÖTIG (S2)\n{beschreibung}\nDieser Aufruf verändert Daten. Erlauben?")
+        self.freigabe_grund.delete(0, "end")
+        self.freigabe_rahmen.pack(fill="x", pady=4, before=self.mensch_hinweis)
+        self.mensch_rahmen.configure(highlightbackground=FARBEN["aktiv"], highlightcolor=FARBEN["aktiv"])
         schritt = self._beispiel_schritt("freigabe")
-        zusatz = f"\n\n{self._beispiel_text(schritt)}" if schritt else ""
         if schritt:
             self.beispiel_hinweis.configure(text=self._beispiel_text(schritt))
-        erlaubt = messagebox.askyesno(
-            "Freigabe nötig (S2)", f"{beschreibung}\n\nDieser Aufruf verändert Daten. Erlauben?{zusatz}",
-            icon="warning", parent=self.root)
-        if schritt:
+        self.freigabe_ja.focus_set()
+
+    def _freigabe_antwort(self, erlaubt: bool):
+        grund = "" if erlaubt else self.freigabe_grund.get().strip()
+        self.freigabe_rahmen.pack_forget()
+        self._mensch_sperren()
+        if self._beispiel_schritt("freigabe"):
             self._beispiel_weiter()
-        grund = ""
-        if not erlaubt:
-            grund = simpledialog.askstring("Begründung", "Begründung für den Agenten (optional):",
-                                           parent=self.root) or ""
         text = "Freigabe erteilt ✔" if erlaubt else f"Freigabe verweigert ✘ {grund}".strip()
         self.verlauf.blase("links", "👤 Mensch: Freigabe (S2)", text, "mensch")
         self._status("⚙ Der Harness macht weiter …")
@@ -1170,10 +1386,11 @@ class HauptFenster:
     # ------------------------------------------------------------------
     def hilfe_oeffnen(self):
         if self.hilfe_fenster and self.hilfe_fenster.winfo_exists():
-            self.hilfe_fenster.destroy()  # neu aufbauen, damit "Deine Tools" aktuell ist
-        fenster = tk.Toplevel(self.root)
-        fenster.title("Hilfe – So spielst du das LLM")
-        fenster.geometry(f"820x{min(760, int(self.root.winfo_screenheight() * 0.82))}")
+            self.reiter.forget(self.hilfe_fenster)  # neu aufbauen, damit "Deine Tools" aktuell ist
+            self.hilfe_fenster.destroy()
+        fenster = tk.Frame(self.reiter)            # ein Reiter, kein eigenes Fenster
+        self.reiter.add(fenster, text="❓ Hilfe")
+        self.reiter.select(fenster)
         self.hilfe_fenster = fenster
 
         text = tk.Text(fenster, wrap="word", font=SCHRIFT, padx=16, pady=12, relief="flat")
@@ -1207,7 +1424,7 @@ class HauptFenster:
         if self.aktiver_agent in self.agenten:
             fenster = self.agenten[self.aktiver_agent]
             fenster.vorlage_einfuegen(code)
-            fenster.fenster.lift()
+            self.reiter.select(fenster.fenster)
             self._status(f"Beispiel ins LLM-Feld von {self.aktiver_agent} übernommen.")
         else:
             self._status("Starte zuerst einen Lauf – dann landet das Beispiel im LLM-Feld des Agenten.")
@@ -1244,7 +1461,7 @@ class HauptFenster:
             self.beispiel_hinweis.configure(text="")
             return
         self.agent_wahl.set(self.beispiel.agent)
-        self._agent_info_zeigen()
+        self._start_agent_gewaehlt()
         self._mensch_freischalten()   # schreibt den Auftrag (Schritt 1) ins Feld
 
     def _beispiel_schritt(self, wer: str, agent: str | None = None):
@@ -1273,6 +1490,31 @@ class HauptFenster:
     # ------------------------------------------------------------------
     # Knöpfe oben
     # ------------------------------------------------------------------
+    def ergebnis_auf_karte(self):
+        """S5: Das Ergebnis geht an den Menschen – auf der Karte als Pfeil zurück zum Menschen."""
+        start = self.karte.start
+        self.karte.hin.clear()
+        self.karte.zurueck.clear()
+        self.karte.ergebnis_an_mensch = True
+        self.karte.setze(start, "fertig")
+
+    def _karte_klick(self, agent: str):
+        """Klick auf einen Agenten in der Team-Karte."""
+        if agent in self.agenten:
+            self.reiter.select(self.agenten[agent].fenster)
+            self._status(f"Reiter von {agent} angezeigt.")
+        elif not self.lauf_aktiv:
+            self.agent_wahl.set(agent)
+            self._start_agent_gewaehlt()
+            self._status(f"Der Auftrag geht an {agent}. Schreibe ihn unten ins Feld »Mensch«.")
+        else:
+            self._status(f"{agent} wurde in diesem Lauf (noch) nicht beauftragt.")
+
+    def _start_agent_gewaehlt(self):
+        self._agent_info_zeigen()
+        if not self.lauf_aktiv:
+            self.karte.zuruecksetzen(self.agent_wahl.get())
+
     def _agent_info_zeigen(self):
         try:
             self.agent_info.configure(text=lade_definition(self.agent_wahl.get()).beschreibung)
@@ -1299,13 +1541,13 @@ class HauptFenster:
         self.knopf_weg.configure(state="normal" if self.weg_datei else "disabled")
         self.agent_wahl.configure(state="readonly")
         self.beispiel_wahl.configure(state="readonly")
+        self.freigabe_rahmen.pack_forget()
         if self.beispiel:   # Beispiel vorbei: Auswahl zurücksetzen, man kann es neu wählen
             self.beispiel = None
             self.beispiel_wahl.current(0)
-        self.root.deiconify()
-        self.root.lift()
+        self.reiter.select(self.mensch_reiter)
         self._mensch_freischalten()
-        self.mensch_hinweis.configure(text="Neuer Auftrag? Einfach hier eintippen (die Agenten-Fenster werden "
+        self.mensch_hinweis.configure(text="Neuer Auftrag? Einfach hier eintippen (die Agenten-Reiter werden "
                                            "dann geschlossen) oder oben ↻ Neuer Lauf für einen leeren Chat.")
         self._status("Lauf beendet. 🗺 Weg anzeigen zeigt den Weg des Laufs als Diagramm.")
 

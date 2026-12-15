@@ -28,7 +28,7 @@ Voraussetzung: Teil 1 ist eingerichtet (venv aktiv, `schule.db` erstellt). Es we
 python agenten/agent.py --liste
 
 # 1) Du spielst selbst das LLM – kostenlos, ohne Internet
-python agenten/llm_spielen.py                                        # bequem im Chat-Fenster
+python agenten/llm_spielen.py                                        # bequem in einem Fenster mit Team-Karte
 python agenten/agent.py --agent datenbank-analyst --modell mensch    # oder im Terminal
 
 # 2) Mit Claude (API-Key von console.anthropic.com)
@@ -58,7 +58,7 @@ Weitere Optionen:
 
 ## Selbst das LLM spielen (`--modell mensch`)
 
-### Im Chat-Fenster (empfohlen)
+### In einem Fenster mit Team-Karte (empfohlen)
 
 ```powershell
 python agenten/llm_spielen.py
@@ -67,18 +67,22 @@ python agenten/llm_spielen.py --agent koordinator "Zwischenstand Informatik 10a"
 python agenten/llm_spielen.py --beispiel 0          # ohne das vorausgewählte Beispiel starten
 ```
 
-Es gibt zwei Arten von Fenstern:
+Alles passiert in **einem Fenster**:
 
-| Fenster | Was du dort siehst bzw. tust |
+![LLM spielen: Team-Karte oben, darunter die Reiter](../docs/agenten/bilder/llm_spielen.png)
+
+| Bereich | Was du dort siehst bzw. tust |
 |---|---|
-| **Mensch & Harness** (Hauptfenster) | 👤 Auftrag eingeben, Rückfragen beantworten, Freigaben erteilen, Ergebnis lesen. Graue Zeilen zeigen, was der Harness gerade tut (lässt sich ausschalten). |
-| **🤖 *agent* – du bist das LLM** (eines pro Agent) | Genau das, was der Harness diesem Agenten zeigt: links der Verlauf (📨 Auftrag, 🔧 Tool-Ergebnisse, rechts deine Antworten), rechts **Das sieht das LLM** mit System-Prompt und Tools (ein Klick auf ein Tool fügt eine Vorlage ein). Unten gibst du deine Antwort als LLM ein. Darunter steht schon beim Tippen, wie der Harness sie verstehen wird. |
+| **Team-Karte** (oben) | Alle Agenten aus `definitionen/`, links der Mensch, rechts der MCP-Server. Pfeile zeigen, was erlaubt ist: lila = Auftrag vom Menschen, orange = wer wen beauftragen darf, grün = wer in die Datenbank darf. Im Lauf leuchtet der Agent gelb, der gerade dran ist; ⏳ wartet, ✔ fertig. Eine laufende Delegation ist ein dicker oranger Pfeil (📨), das Ergebnis kommt als gestrichelter Bogen zurück (↩). Klick auf einen Agenten: vor dem Lauf geht der Auftrag an ihn, im Lauf springst du zu seinem Reiter. |
+| Reiter **👤 Mensch & Harness** | Auftrag eingeben, Rückfragen beantworten, Freigaben mit **✔ Erlauben / ✘ Ablehnen** erteilen, Ergebnis lesen. Graue Zeilen zeigen, was der Harness gerade tut (lässt sich ausschalten). |
+| Reiter **🤖 *agent*** (einer pro Agent) | Genau das, was der Harness diesem Agenten zeigt, denn jeder Agent hat sein **eigenes LLM** mit eigenem Kontext: links der Verlauf (📨 Auftrag, 🔧 Tool-Ergebnisse, rechts deine Antworten), rechts **Das sieht das LLM** mit System-Prompt und Tools (ein Klick auf ein Tool fügt eine Vorlage ein). Unten gibst du deine Antwort als LLM ein. Darunter steht schon beim Tippen, wie der Harness sie verstehen wird. |
+| Reiter **❓ Hilfe** | So spielst du das LLM, mit anklickbaren Beispielen. |
 
-**Mehrere Agenten:** Startest du z. B. als `koordinator` und delegierst an den `datenbank-analyst`, öffnet sich dessen Fenster und kommt nach vorn. Umschalten musst du nie, das macht der Harness. Gibt der Analyst seine Endantwort, kommt das Fenster des Koordinators wieder nach vorn, und die Antwort steht dort als Tool-Ergebnis. Die **Kette** oben im Fenster zeigt, wer wen beauftragt hat. Wird ein Agent ein zweites Mal beauftragt, wird sein Fenster geleert: neues Gedächtnis. So sieht man, dass der Harness für **jeden Agenten einen eigenen Kontext** baut.
+**Mehrere Agenten:** Startest du z. B. als `koordinator` und delegierst an den `datenbank-analyst`, bekommt er einen eigenen Reiter, und der wird angezeigt. Umschalten musst du nie, das macht der Harness. Gibt der Analyst seine Endantwort, springt die Anzeige zum Koordinator zurück, und die Antwort steht dort als Tool-Ergebnis. Die **Kette** oben im Reiter zeigt, wer wen beauftragt hat. Wird ein Agent ein zweites Mal beauftragt, wird sein Reiter geleert: neues Gedächtnis. So sieht man, dass der Harness für **jeden Agenten einen eigenen Kontext** baut.
 
-Der **gelbe Rahmen** zeigt, wo gerade eine Eingabe erwartet wird. Bei einer Rückfrage kommt das Hauptfenster nach vorn. Freigaben (z. B. bei `add_grade`) erscheinen als Ja/Nein-Fenster.
-Der Knopf **❓ Hilfe** erklärt ausführlich mit Beispielen, wie man als LLM handelt. Ein Klick auf ein Beispiel übernimmt es ins LLM-Feld.
-**📘 Beispiel zum Durchklicken:** Beim Start ist im Hauptfenster unter **📘 Beispiel** schon *Team: Marie (10a) eine 2 in Informatik eintragen* ausgewählt (der Auftrag geht an den `koordinator`). In jedem Fenster steht dann die passende Eingabe (Auftrag, jede LLM-Antwort, die Antwort auf die Rückfrage), und ein blauer 📘-Hinweis erklärt, warum dieser Schritt so aussieht. Du drückst nur Enter, bei der Freigabe klickst du auf *Ja*. Der Ablauf in 20 Schritten:
+Der **gelbe Rahmen** zeigt, wo gerade eine Eingabe erwartet wird. Bei einer Rückfrage oder Freigabe springt die Anzeige zum Reiter des Menschen.
+Der Knopf **❓ Hilfe** öffnet den Hilfe-Reiter und erklärt ausführlich mit Beispielen, wie man als LLM handelt. Ein Klick auf ein Beispiel übernimmt es ins LLM-Feld.
+**📘 Beispiel zum Durchklicken:** Beim Start ist im Reiter des Menschen unter **📘 Beispiel** schon *Team: Marie (10a) eine 2 in Informatik eintragen* ausgewählt (der Auftrag geht an den `koordinator`). In jedem Reiter steht dann die passende Eingabe (Auftrag, jede LLM-Antwort, die Antwort auf die Rückfrage), und ein blauer 📘-Hinweis erklärt, warum dieser Schritt so aussieht. Du drückst nur Enter, bei der Freigabe klickst du auf *✔ Erlauben*. Der Ablauf in 20 Schritten:
 
 1. **koordinator** fragt nach, ob die 2 mündlich oder eine Schulaufgabe ist (Rückfrage an den Menschen).
 2. **datenbank-analyst** findet Marie Hartmann (id 18), den Kurs Informatik 10a (id 2) und ihren Schnitt vorher: 2,35.
@@ -275,7 +279,7 @@ Die HTML-Datei lädt nur das Zeichenprogramm mermaid.js aus dem Internet. Das Bi
 ```
 agenten/
 ├── agent.py               # Startprogramm (Kommandozeile)
-├── llm_spielen.py         # du spielst das LLM – in Chat-Fenstern, eines pro Agent (tkinter)
+├── llm_spielen.py         # du spielst das LLM – ein Fenster: Team-Karte + ein Reiter pro Agent (tkinter)
 ├── beispiele.py           # vorgefertigte Beispiele zum Durchklicken in llm_spielen.py
 ├── minimal_agent.py       # der kleinste mögliche Agent – zum Vergleichen
 ├── definitionen/          # S0: Hier wird festgelegt, was jeder Agent ist und darf
