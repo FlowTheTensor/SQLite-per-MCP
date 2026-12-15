@@ -8,11 +8,13 @@ DU bist das Sprachmodell und antwortest in einem Chat-Fenster.
     python agenten/llm_spielen.py
     python agenten/llm_spielen.py --agent notenverwalter
     python agenten/llm_spielen.py --agent koordinator "Zwischenstand Informatik 10a"
-    python agenten/llm_spielen.py --beispiel 1      (vorgefertigtes Beispiel zum Durchklicken)
+    python agenten/llm_spielen.py --beispiel 0      (ohne das vorausgewählte Beispiel starten)
 
 Beispiele zum Durchklicken
 --------------------------
-    Im Hauptfenster gibt es eine Auswahl »Beispiel«. Wählt man dort ein Beispiel (agenten/beispiele.py),
+    Im Hauptfenster gibt es eine Auswahl »Beispiel«, beim Start ist das erste schon ausgewählt
+    (das Team aus koordinator, datenbank-analyst, notenverwalter und pruefer trägt eine Note ein).
+    Wählt man dort ein Beispiel (agenten/beispiele.py),
     steht in jedem Fenster schon die passende Eingabe: der Auftrag, jede LLM-Antwort, die Antwort auf
     die Rückfrage. Ein 📘-Hinweis erklärt, warum dieser Schritt so aussieht. Man drückt nur noch Enter
     (oder ändert die Eingabe vorher). Bei der Freigabe klickt man selbst auf Ja.
@@ -160,11 +162,13 @@ HILFE = [
     ("code", "Notenübersicht: 10a Informatik Schnitt 2,05 (12 Noten), 10b Informatik 3,41 (8 Noten), … "
              "SQL: SELECT k.klasse, k.fach, ROUND(AVG(n.note),2) … GROUP BY k.klasse, k.fach"),
 
-    ("h2", "Beispiel zum Durchklicken: eine Note eintragen"),
-    ("text", "Im Hauptfenster unter »Beispiel« auswählen: »" + BEISPIELE[0].titel + "«. Dann steht in jedem "
-             "Fenster schon die passende Eingabe, und ein 📘-Hinweis erklärt den Schritt. Du drückst nur Enter.\n"
-             "Die Schritte als LLM von notenverwalter (anklicken fügt sie ein):"),
-    *[("code", eingabe) for wer, _agent, eingabe, _erkl in BEISPIELE[0].schritte if wer == "llm"],
+    ("h2", "Beispiel zum Durchklicken: das Team trägt eine Note ein"),
+    ("text", "Beim Start ist im Hauptfenster unter »📘 Beispiel« schon »" + BEISPIELE[0].titel + "« ausgewählt. "
+             "Dann steht in jedem Fenster die passende Eingabe, und ein 📘-Hinweis erklärt den Schritt. "
+             "Du drückst nur Enter, bei der Freigabe klickst du auf Ja.\n"
+             "Alle LLM-Schritte (anklicken fügt sie ins Feld des Agenten ein, der gerade dran ist):"),
+    *[eintrag for wer, agent, eingabe, _erkl in BEISPIELE[0].schritte if wer == "llm"
+      for eintrag in (("text", f"als {agent}:"), ("code", eingabe.replace("\n", " ")))],
 
     ("h2", "Beispiele für besondere Tools"),
     ("text", "Diese Tools hat nicht jeder Agent. Schau rechts im Agenten-Fenster nach, ob du sie hast."),
@@ -1367,13 +1371,22 @@ class HauptFenster:
 def main():
     parser = argparse.ArgumentParser(description="Du spielst das LLM – in Chat-Fenstern")
     parser.add_argument("auftrag", nargs="?", help="Auftrag an den Agenten (sonst im Fenster eintippen)")
-    parser.add_argument("--agent", default="datenbank-analyst", help="an welchen Agenten der Auftrag geht (Name der Definitionsdatei ohne .md)")
+    parser.add_argument("--agent", default=None,
+                        help="an welchen Agenten der Auftrag geht (Name der Definitionsdatei ohne .md, "
+                             "Standard: datenbank-analyst)")
     parser.add_argument("--alles-erlauben", action="store_true",
                         help="Keine Freigaben abfragen (lässt sich auch im Fenster umschalten)")
-    parser.add_argument("--beispiel", type=int, choices=range(1, len(BEISPIELE) + 1), default=None,
-                        help="Vorgefertigtes Beispiel vorauswählen: "
-                             + ", ".join(f"{i} = {b.titel}" for i, b in enumerate(BEISPIELE, 1)))
+    parser.add_argument("--beispiel", type=int, choices=range(0, len(BEISPIELE) + 1), default=None,
+                        help="Vorgefertigtes Beispiel vorauswählen: 0 = keines, "
+                             + ", ".join(f"{i} = {b.titel}" for i, b in enumerate(BEISPIELE, 1))
+                             + ". Ohne Auftrag und ohne --agent ist Beispiel 1 vorausgewählt.")
     args = parser.parse_args()
+
+    # Beim normalen Start (ohne Auftrag, ohne --agent) gleich das erste Beispiel anbieten
+    if args.beispiel is None:
+        args.beispiel = 1 if (args.auftrag is None and args.agent is None) else 0
+    if args.agent is None:
+        args.agent = "datenbank-analyst"
 
     if args.agent not in alle_definitionen():
         print(f"Unbekannter Agent '{args.agent}'. Vorhanden: {', '.join(alle_definitionen())}")

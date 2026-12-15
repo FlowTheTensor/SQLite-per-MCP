@@ -31,46 +31,100 @@ class Beispiel:
 
 
 NOTE_EINTRAGEN = Beispiel(
-    titel="Marie (10a) eine 2 in Informatik eintragen",
-    agent="notenverwalter",
+    titel="Team: Marie (10a) eine 2 in Informatik eintragen",
+    agent="koordinator",
     schritte=[
         ("auftrag", None,
          "Trage Marie aus der 10a eine 2 in Informatik ein und berechne, wie sich ihr Notenschnitt "
          "in Informatik dadurch ändert.",
-         "Der Mensch gibt den Auftrag an den notenverwalter. Der darf Noten nur mit Freigabe eintragen."),
-        ("llm", "notenverwalter",
-         "tool query_database {\"query\": \"SELECT id, vorname, nachname, klasse FROM schueler "
-         "WHERE vorname = 'Marie' AND klasse = '10a'\"}",
-         "Zuerst die id von Marie herausfinden. Eine id wird nie geraten (siehe System-Prompt)."),
-        ("llm", "notenverwalter",
-         "tool query_database {\"query\": \"SELECT id, fach, klasse FROM kurse "
-         "WHERE fach = 'Informatik' AND klasse = '10a'\"}",
-         "Marie hat die id 18. Jetzt die id des Kurses Informatik in der 10a."),
-        ("llm", "notenverwalter",
-         "tool query_database {\"query\": \"SELECT COUNT(*) AS anzahl, ROUND(AVG(note), 2) AS schnitt "
-         "FROM noten WHERE schueler_id = 18 AND kurs_id = 2\"}",
-         "Kurs 2. Bevor etwas eingetragen wird: Wie ist der Schnitt JETZT? Sonst kann man später nichts vergleichen."),
-        ("llm", "notenverwalter",
-         "tool frage_mensch {\"frage\": \"Soll die 2 als mündliche Note oder als Schulaufgabe "
-         "eingetragen werden?\"}",
-         "Im Auftrag fehlt die Art der Note. Laut System-Prompt fragt der Agent dann nach, statt zu raten."),
+         "Der Mensch gibt den Auftrag an den koordinator. Der hat selbst keinen Zugriff auf die Datenbank, "
+         "er verteilt die Arbeit an sein Team."),
+
+        # --- koordinator: Rückfrage ---
+        ("llm", "koordinator",
+         "tool frage_mensch {\"frage\": \"Soll die 2 als mündliche Note oder als Schulaufgabe eingetragen werden?\"}",
+         "Im Auftrag fehlt die Art der Note. Der koordinator fragt nach, statt zu raten."),
         ("mensch", None,
          "mündlich",
-         "Rückfrage des Agenten: Der Mensch antwortet im Hauptfenster."),
+         "Rückfrage des koordinators: Der Mensch antwortet im Hauptfenster."),
+
+        # --- datenbank-analyst: Schülerin finden, Schnitt vorher ---
+        ("llm", "koordinator",
+         "tool delegiere_an_datenbank-analyst {\"auftrag\": \"Finde in der Schul-Datenbank die Schülerin Marie "
+         "aus der Klasse 10a (id, Vor- und Nachname) und die id des Kurses Informatik der Klasse 10a. Ermittle "
+         "außerdem ihren aktuellen Notenschnitt in Informatik (Anzahl Noten und Schnitt auf zwei Stellen). "
+         "Gib die SQL-Abfragen mit an.\"}",
+         "Teilaufgabe 1 an den datenbank-analyst: Wer ist Marie, welcher Kurs, wie ist der Schnitt VORHER? "
+         "Der Analyst sieht den Verlauf nicht, darum muss im Auftrag alles stehen."),
+        ("llm", "datenbank-analyst",
+         "tool query_database {\"query\": \"SELECT id, vorname, nachname, klasse FROM schueler "
+         "WHERE vorname = 'Marie' AND klasse = '10a'\"}",
+         "Jetzt bist du der datenbank-analyst (neues Fenster, eigener Kontext). Zuerst Maries id."),
+        ("llm", "datenbank-analyst",
+         "tool query_database {\"query\": \"SELECT id, fach, klasse FROM kurse "
+         "WHERE fach = 'Informatik' AND klasse = '10a'\"}",
+         "Marie Hartmann hat die id 18. Jetzt die id des Kurses Informatik in der 10a."),
+        ("llm", "datenbank-analyst",
+         "tool query_database {\"query\": \"SELECT COUNT(*) AS anzahl, ROUND(AVG(note), 2) AS schnitt "
+         "FROM noten WHERE schueler_id = 18 AND kurs_id = 2\"}",
+         "Kurs 2. Jetzt der Schnitt von Marie in Informatik, bevor etwas eingetragen wird."),
+        ("llm", "datenbank-analyst",
+         "Marie Hartmann (Klasse 10a) hat die schueler_id 18. Der Kurs Informatik der 10a hat die kurs_id 2. "
+         "Ihr aktueller Schnitt in Informatik: 2,35 aus 2 Noten.\n"
+         "SQL: SELECT id, vorname, nachname, klasse FROM schueler WHERE vorname = 'Marie' AND klasse = '10a'; "
+         "SELECT id, fach, klasse FROM kurse WHERE fach = 'Informatik' AND klasse = '10a'; "
+         "SELECT COUNT(*) AS anzahl, ROUND(AVG(note), 2) AS schnitt FROM noten WHERE schueler_id = 18 AND kurs_id = 2",
+         "Endantwort des Analysten (ohne »tool«). Sie geht an den koordinator zurück, nicht an den Menschen."),
+
+        # --- notenverwalter: Note eintragen ---
+        ("llm", "koordinator",
+         "tool delegiere_an_notenverwalter {\"auftrag\": \"Trage für Marie Hartmann (Klasse 10a, schueler_id 18) "
+         "im Kurs Informatik der 10a (kurs_id 2) die Note 2,0 als mündliche Note ein.\"}",
+         "Zurück beim koordinator: Die Antwort des Analysten steht links. Teilaufgabe 2 an den notenverwalter, "
+         "nur er darf Noten eintragen."),
+        ("llm", "notenverwalter",
+         "tool query_database {\"query\": \"SELECT s.id, s.vorname, s.nachname, s.klasse, k.id AS kurs_id, k.fach "
+         "FROM schueler s JOIN kurse k ON k.klasse = s.klasse WHERE s.id = 18 AND k.id = 2\"}",
+         "Jetzt bist du der notenverwalter. Sein System-Prompt sagt: ids immer selbst prüfen. "
+         "Passen Schülerin und Kurs zusammen?"),
         ("llm", "notenverwalter",
          "tool add_grade {\"schueler_id\": 18, \"kurs_id\": 2, \"note\": 2.0, \"art\": \"mündlich\"}",
-         "Jetzt sind alle Angaben eindeutig. add_grade verändert Daten, darum fragt der Harness gleich den Menschen."),
+         "Marie (18) ist in der 10a, Kurs 2 ist Informatik 10a. Jetzt eintragen. add_grade verändert Daten, "
+         "darum fragt der Harness gleich den Menschen."),
         ("freigabe", None, "",
          "Freigabe (S2): Im Dialog auf »Ja« klicken. Erst dann führt der Harness add_grade aus."),
         ("llm", "notenverwalter",
-         "tool query_database {\"query\": \"SELECT COUNT(*) AS anzahl, ROUND(AVG(note), 2) AS schnitt "
-         "FROM noten WHERE schueler_id = 18 AND kurs_id = 2\"}",
-         "Eingetragen. Dieselbe Abfrage noch einmal: Wie ist der Schnitt NACH dem Eintragen?"),
-        ("llm", "notenverwalter",
-         "Für Marie Hartmann (10a, id 18) ist in Informatik (Kurs 2) eine 2,0 als mündliche Note eingetragen. "
-         "Ihr Notenschnitt in Informatik ändert sich dadurch von 2,35 (2 Noten) auf 2,23 (3 Noten), "
-         "er wird also um 0,12 besser.",
-         "Endantwort ohne »tool«. Prüfe: Stimmen die Zahlen mit den beiden Tool-Ergebnissen links überein?"),
+         "Eingetragen: Note 2,0 (mündlich) für Marie Hartmann (10a, schueler_id 18) in Informatik (kurs_id 2).",
+         "Endantwort des notenverwalters an den koordinator."),
+
+        # --- pruefer: neuen Schnitt unabhängig prüfen ---
+        ("llm", "koordinator",
+         "tool delegiere_an_pruefer {\"auftrag\": \"Prüfe mit eigenen Abfragen: Marie Hartmann (Klasse 10a) hatte "
+         "in Informatik vorher 2 Noten mit dem Schnitt 2,35. Jetzt wurde eine 2,0 (mündlich) eingetragen. "
+         "Stimmt es, dass sie jetzt 3 Noten mit dem Schnitt 2,23 hat?\"}",
+         "Der koordinator rechnet selbst: (2,35 · 2 + 2,0) / 3 = 2,23. Wichtige Zahlen lässt er aber immer "
+         "vom pruefer kontrollieren (Vier-Augen-Prinzip)."),
+        ("llm", "pruefer",
+         "tool query_database {\"query\": \"SELECT GROUP_CONCAT(n.note, ' / ') AS noten, COUNT(*) AS anzahl, "
+         "ROUND(AVG(n.note), 2) AS schnitt FROM noten n JOIN schueler s ON s.id = n.schueler_id "
+         "JOIN kurse k ON k.id = n.kurs_id WHERE s.vorname = 'Marie' AND s.klasse = '10a' "
+         "AND k.fach = 'Informatik'\"}",
+         "Jetzt bist du der pruefer. Er übernimmt keine ids, sondern sucht selbst über Name, Klasse und Fach."),
+        ("llm", "pruefer",
+         "BESTÄTIGT. Marie Hartmann (10a) hat in Informatik jetzt 3 Noten (2,7 / 2,0 / 2,0), Schnitt 2,23. "
+         "Ohne die neue 2,0 waren es 2 Noten mit dem Schnitt 2,35.\n"
+         "SQL: SELECT GROUP_CONCAT(n.note, ' / '), COUNT(*), ROUND(AVG(n.note), 2) FROM noten n "
+         "JOIN schueler s ON s.id = n.schueler_id JOIN kurse k ON k.id = n.kurs_id "
+         "WHERE s.vorname = 'Marie' AND s.klasse = '10a' AND k.fach = 'Informatik'",
+         "Endantwort des pruefers. Prüfe selbst: Stimmen die Zahlen mit dem Tool-Ergebnis links?"),
+
+        # --- koordinator: Ergebnis an den Menschen ---
+        ("llm", "koordinator",
+         "Erledigt: Marie Hartmann (10a) hat in Informatik eine 2,0 als mündliche Note bekommen. Ihr Notenschnitt "
+         "in Informatik ändert sich dadurch von 2,35 (2 Noten) auf 2,23 (3 Noten), er wird also um 0,12 besser.\n"
+         "Beteiligt: datenbank-analyst (Schülerin, Kurs und Schnitt vorher), notenverwalter (Note eingetragen "
+         "nach deiner Freigabe), pruefer (neuen Schnitt unabhängig bestätigt).",
+         "Endantwort des koordinators an den Menschen, mit den Beiträgen des Teams."),
     ],
 )
 

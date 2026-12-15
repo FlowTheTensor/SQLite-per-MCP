@@ -27,9 +27,11 @@ graph TB
     M["👤 Mensch"] -->|Auftrag| K
     K["🧭 koordinator<br/><i>keine DB-Tools</i><br/>frage_mensch"]
     K -->|delegiere_an_| A["🔎 datenbank-analyst<br/>list_tables, describe_table,<br/>query_database"]
+    K -->|delegiere_an_| N["📝 notenverwalter<br/>query_database,<br/>add_grade (mit Freigabe)"]
     K -->|delegiere_an_| P["✅ pruefer<br/>describe_table, query_database"]
     K -->|delegiere_an_| B["✍️ berichtsautor<br/><i>keine Tools</i>"]
     A -->|MCP| S[("schule.db")]
+    N -->|MCP| S
     P -->|MCP| S
     K -->|Ergebnis| M
 
@@ -41,6 +43,7 @@ graph TB
 |---|---|---|---|
 | `koordinator` | zerlegt den Auftrag, verteilt, fasst zusammen | **nein** | Er soll planen, nicht selbst rechnen. |
 | `datenbank-analyst` | holt Fakten per SQL | lesen | Spezialist für SQL |
+| `notenverwalter` | trägt Noten ein | lesen, schreiben nur mit Freigabe | Schreiben ist riskant: Ein Mensch muss zustimmen |
 | `pruefer` | prüft Zahlen unabhängig nach | lesen | **Vier-Augen-Prinzip** |
 | `berichtsautor` | schreibt Rückmeldung an die Klasse | **nein** | Kann keine Daten „nachschlagen“ und dabei Namen oder Einzelnoten preisgeben |
 
@@ -91,7 +94,7 @@ name: koordinator
 beschreibung: Zerlegt größere Aufträge in Teilaufgaben und verteilt sie an Spezialisten.
 tools:
 mensch_fragen: ja
-delegiert_an: datenbank-analyst, pruefer, berichtsautor
+delegiert_an: datenbank-analyst, notenverwalter, pruefer, berichtsautor
 max_schritte: 12
 ---
 Du bist der Koordinator eines kleinen Agenten-Teams ...

@@ -64,7 +64,7 @@ Weitere Optionen:
 python agenten/llm_spielen.py
 python agenten/llm_spielen.py --agent notenverwalter
 python agenten/llm_spielen.py --agent koordinator "Zwischenstand Informatik 10a"
-python agenten/llm_spielen.py --beispiel 1          # vorgefertigtes Beispiel zum Durchklicken
+python agenten/llm_spielen.py --beispiel 0          # ohne das vorausgewählte Beispiel starten
 ```
 
 Es gibt zwei Arten von Fenstern:
@@ -78,7 +78,15 @@ Es gibt zwei Arten von Fenstern:
 
 Der **gelbe Rahmen** zeigt, wo gerade eine Eingabe erwartet wird. Bei einer Rückfrage kommt das Hauptfenster nach vorn. Freigaben (z. B. bei `add_grade`) erscheinen als Ja/Nein-Fenster.
 Der Knopf **❓ Hilfe** erklärt ausführlich mit Beispielen, wie man als LLM handelt. Ein Klick auf ein Beispiel übernimmt es ins LLM-Feld.
-**📘 Beispiel zum Durchklicken:** Im Hauptfenster gibt es die Auswahl **📘 Beispiel**. Wähle *Marie (10a) eine 2 in Informatik eintragen*. Dann steht in jedem Fenster schon die passende Eingabe (Auftrag, jede LLM-Antwort, die Antwort auf die Rückfrage), und ein blauer 📘-Hinweis erklärt, warum dieser Schritt so aussieht. Du drückst nur Enter, bei der Freigabe klickst du auf *Ja*. Der Lauf zeigt alle Schnittstellen: Auftrag, Tool-Aufrufe, Rückfrage (Art der Note fehlt), Freigabe und Endantwort. Ergebnis: Der Schnitt von Marie Hartmann in Informatik ändert sich von 2,35 auf 2,23. Die Beispiele stehen in [beispiele.py](beispiele.py), weitere lassen sich dort ergänzen. Vorher die Datenbank mit `python create_database.py` zurücksetzen, sonst stimmen die Zahlen nicht.
+**📘 Beispiel zum Durchklicken:** Beim Start ist im Hauptfenster unter **📘 Beispiel** schon *Team: Marie (10a) eine 2 in Informatik eintragen* ausgewählt (der Auftrag geht an den `koordinator`). In jedem Fenster steht dann die passende Eingabe (Auftrag, jede LLM-Antwort, die Antwort auf die Rückfrage), und ein blauer 📘-Hinweis erklärt, warum dieser Schritt so aussieht. Du drückst nur Enter, bei der Freigabe klickst du auf *Ja*. Der Ablauf in 17 Schritten:
+
+1. **koordinator** fragt nach, ob die 2 mündlich oder eine Schulaufgabe ist (Rückfrage an den Menschen).
+2. **datenbank-analyst** findet Marie Hartmann (id 18), den Kurs Informatik 10a (id 2) und ihren Schnitt vorher: 2,35.
+3. **notenverwalter** prüft die ids selbst nach und trägt die 2,0 ein, erst nach der Freigabe durch den Menschen.
+4. **pruefer** sucht selbst über Name, Klasse und Fach und bestätigt den neuen Schnitt: 2,23.
+5. **koordinator** gibt das Ergebnis an den Menschen und nennt, wer was beigetragen hat.
+
+Die Beispiele stehen in [beispiele.py](beispiele.py), weitere lassen sich dort ergänzen. Vorher die Datenbank mit `python create_database.py` zurücksetzen, sonst stimmen die Zahlen nicht.
 
 Im Terminal läuft das gewohnte Protokoll mit. Es ist derselbe Harness wie bei `agent.py`, nur das Gehirn (`FensterLLM`) und der Mensch (`FensterMensch`) sind ausgetauscht.
 
@@ -156,31 +164,85 @@ Nach jedem Lauf speichert der Harness zusätzlich den **Weg durch die Agenten-Sc
 
 ```mermaid
 flowchart TD
-    k1(["👤 Auftrag:<br/>Trage Marie aus der 10a eine 2 in Informatik …"]):::mensch
-    subgraph a0["🤖 Agent notenverwalter"]
+    k1(["👤 Auftrag:<br/>Trage Marie aus der 10a eine 2 in Informatik ein und berechne, wie sich ihr Notenschnitt …"]):::mensch
+    k30(["✅ Ergebnis an den Menschen"]):::mensch
+    subgraph a0["🤖 Agent koordinator"]
         k2["🧠 LLM · Schritt 1"]:::llm
-        k3["🔧 query_database<br/>SELECT id, vorname, nachname, klasse FROM …"]:::mcp
+        k3(["👤 Rückfrage:<br/>Soll die 2 als mündliche Note oder als Schulaufgabe eingetragen werden?"]):::mensch
         k4["🧠 LLM · Schritt 2"]:::llm
-        k5["🔧 query_database<br/>SELECT id, fach, klasse FROM kurse …"]:::mcp
-        k6["🧠 LLM · Schritt 3"]:::llm
-        k7["🔧 query_database<br/>SELECT COUNT(*) AS anzahl, ROUND(AVG(note), 2) …"]:::mcp
-        k8["🧠 LLM · Schritt 4"]:::llm
-        k9(["👤 Rückfrage:<br/>Soll die 2 als mündliche Note oder als Schulaufgabe …"]):::mensch
-        k10["🧠 LLM · Schritt 5"]:::llm
-        k11{"👤 Freigabe?<br/>add_grade"}:::mensch
-        k12["🔧 add_grade<br/>18 2 2.0 mündlich"]:::mcp
-        k13["🧠 LLM · Schritt 6"]:::llm
-        k14["🔧 query_database<br/>SELECT COUNT(*) AS anzahl, ROUND(AVG(note), 2) …"]:::mcp
-        k15["🧠 LLM · Schritt 7"]:::llm
+        k14["🧠 LLM · Schritt 3"]:::llm
+        k23["🧠 LLM · Schritt 4"]:::llm
+        k29["🧠 LLM · Schritt 5"]:::llm
     end
-    k16(["✅ Ergebnis an den Menschen"]):::mensch
-    k1 --> k2 --> k3 --> k4 --> k5 --> k6 --> k7 --> k8 --> k9 --> k10 --> k11 -->|ja| k12 --> k13 --> k14 --> k15 --> k16
+    style a0 fill:#fffbeb,stroke:#ca8a04
+    subgraph a1["🤖 Agent datenbank-analyst"]
+        k5(["📨 Auftrag von koordinator:<br/>Finde in der Schul-Datenbank die Schülerin Marie aus der Klasse 10a (id, Vor- und …"]):::agent
+        k6["🧠 LLM · Schritt 1"]:::llm
+        k7["🔧 query_database<br/>SELECT id, vorname, nachname, klasse FROM schueler WHERE vorname = 'Marie' AND klasse = …"]:::mcp
+        k8["🧠 LLM · Schritt 2"]:::llm
+        k9["🔧 query_database<br/>SELECT id, fach, klasse FROM kurse WHERE fach = 'Informatik' AND klasse = '10a'"]:::mcp
+        k10["🧠 LLM · Schritt 3"]:::llm
+        k11["🔧 query_database<br/>SELECT COUNT(*) AS anzahl, ROUND(AVG(note), 2) AS schnitt FROM noten WHERE schueler_id = …"]:::mcp
+        k12["🧠 LLM · Schritt 4"]:::llm
+        k13(["■ fertig"]):::agent
+    end
+    style a1 fill:#fffbeb,stroke:#ca8a04
+    subgraph a2["🤖 Agent notenverwalter"]
+        k15(["📨 Auftrag von koordinator:<br/>Trage für Marie Hartmann (Klasse 10a, schueler_id 18) im Kurs Informatik der 10a (kurs_id …"]):::agent
+        k16["🧠 LLM · Schritt 1"]:::llm
+        k17["🔧 query_database<br/>SELECT s.id, s.vorname, s.nachname, s.klasse, k.id AS kurs_id, k.fach FROM schueler s …"]:::mcp
+        k18["🧠 LLM · Schritt 2"]:::llm
+        k19{"👤 Freigabe?<br/>add_grade"}:::mensch
+        k20["🔧 add_grade<br/>18 2 2.0 mündlich"]:::mcp
+        k21["🧠 LLM · Schritt 3"]:::llm
+        k22(["■ fertig"]):::agent
+    end
+    style a2 fill:#fffbeb,stroke:#ca8a04
+    subgraph a3["🤖 Agent pruefer"]
+        k24(["📨 Auftrag von koordinator:<br/>Prüfe mit eigenen Abfragen: Marie Hartmann (Klasse 10a) hatte in Informatik vorher 2 …"]):::agent
+        k25["🧠 LLM · Schritt 1"]:::llm
+        k26["🔧 query_database<br/>SELECT GROUP_CONCAT(n.note, ' / ') AS noten, COUNT(*) AS anzahl, ROUND(AVG(n.note), 2) AS …"]:::mcp
+        k27["🧠 LLM · Schritt 2"]:::llm
+        k28(["■ fertig"]):::agent
+    end
+    style a3 fill:#fffbeb,stroke:#ca8a04
+    k1 --> k2
+    k2 --> k3
+    k3 --> k4
+    k4 -->|delegiert| k5
+    k5 --> k6
+    k6 --> k7
+    k7 --> k8
+    k8 --> k9
+    k9 --> k10
+    k10 --> k11
+    k11 --> k12
+    k12 --> k13
+    k13 -->|Ergebnis| k14
+    k14 -->|delegiert| k15
+    k15 --> k16
+    k16 --> k17
+    k17 --> k18
+    k18 --> k19
+    k19 -->|ja| k20
+    k20 --> k21
+    k21 --> k22
+    k22 -->|Ergebnis| k23
+    k23 -->|delegiert| k24
+    k24 --> k25
+    k25 --> k26
+    k26 --> k27
+    k27 --> k28
+    k28 -->|Ergebnis| k29
+    k29 --> k30
     classDef llm fill:#dbeafe,stroke:#2563eb,color:#1e3a8a
     classDef mcp fill:#dcfce7,stroke:#16a34a,color:#14532d
     classDef mensch fill:#fae8ff,stroke:#c026d3,color:#701a75
+    classDef fehler fill:#fee2e2,stroke:#dc2626,color:#7f1d1d
+    classDef agent fill:#fef9c3,stroke:#ca8a04,color:#713f12
 ```
 
-Das Diagramm zeigt das Beispiel »Marie (10a) eine 2 in Informatik eintragen« (siehe unten): Der Schnitt von Marie Hartmann in Informatik ändert sich von 2,35 auf 2,23.
+Das Diagramm zeigt das Beispiel »Team: Marie (10a) eine 2 in Informatik eintragen« (siehe oben): Der koordinator fragt nach der Art der Note, der datenbank-analyst findet Marie und ihren Schnitt, der notenverwalter trägt die Note nach Freigabe ein, der pruefer bestätigt den neuen Schnitt (2,35 → 2,23).
 
 Die Farben entsprechen den Etiketten in der Konsole. Jeder Agent bekommt einen eigenen Kasten, Delegationen erscheinen als Pfeile *delegiert* und *Ergebnis*.
 Rote Kästen zeigen, wo der Harness eingegriffen hat (blockiertes Tool, Schrittlimit).
