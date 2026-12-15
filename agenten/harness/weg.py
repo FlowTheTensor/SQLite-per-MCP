@@ -52,11 +52,15 @@ KLASSEN = [
 ]
 
 
-def kurz(text, laenge: int = 45) -> str:
-    """Text einzeilig und kurz machen, damit die Kästen nicht riesig werden."""
+def kurz(text, laenge: int = 90) -> str:
+    """Text einzeilig und kurz machen, damit die Kästen nicht riesig werden.
+    Gekürzt wird an einer Wortgrenze; den Zeilenumbruch im Kasten übernimmt Mermaid."""
     text = " ".join(str(text).split())
     if len(text) > laenge:
-        text = text[:laenge] + " …"
+        abgeschnitten = text[:laenge]
+        if " " in abgeschnitten[laenge // 2:]:
+            abgeschnitten = abgeschnitten.rsplit(" ", 1)[0]   # kein Wort mitten durchschneiden
+        text = abgeschnitten + " …"
     # Zeichen, die Mermaid sonst falsch verstehen würde, als Mermaid-Codes schreiben
     return text.replace('"', "#quot;").replace("<", "#lt;").replace(">", "#gt;")
 
@@ -108,7 +112,7 @@ class Weg:
             start = self._kasten(None, "rund", f"👤 Auftrag:<br/>{kurz(auftrag)}", "mensch")
         else:
             # Delegation: Der Auftrag kommt vom LLM des beauftragenden Agenten
-            start = self._kasten(a, "rund", f"📨 Auftrag:<br/>{kurz(auftrag)}", "agent")
+            start = self._kasten(a, "rund", f"📨 Auftrag von {self.abschnitte[eltern].name}:<br/>{kurz(auftrag)}", "agent")
             self._pfeil(self.abschnitte[eltern].letztes_llm, start, "delegiert")
         self.abschnitte[a].offen = [(start, "")]
         return a
@@ -182,9 +186,9 @@ class Weg:
         zeilen = ["flowchart TD"]
         zeilen += ["    " + z for z in self.ausserhalb]
         for i, ab in enumerate(self.abschnitte):
+            # Titel bewusst kurz halten: Mermaid macht den Rahmen nicht breiter als seinen Inhalt,
+            # ein langer Titel würde sonst abgeschnitten. Wer beauftragt hat, steht im Auftrags-Kasten.
             titel = f"🤖 Agent {ab.name}"
-            if ab.eltern is not None:
-                titel += f" · beauftragt von {self.abschnitte[ab.eltern].name}"
             zeilen.append(f'    subgraph a{i}["{titel}"]')
             zeilen += ["        " + z for z in ab.knoten]
             zeilen.append("    end")
@@ -223,6 +227,10 @@ HTML_VORLAGE = """<!doctype html>
 <title>Weg {{TITEL}}</title>
 <style>
   body { font-family: system-ui, sans-serif; margin: 2rem; background: #fff; color: #222; }
+  /* Texte dürfen nie abgeschnitten werden, auch wenn der Browser sie breiter
+     zeichnet, als Mermaid sie vorher gemessen hat (z. B. Emojis unter Windows) */
+  .mermaid svg foreignObject { overflow: visible; }
+  .mermaid svg .nodeLabel, .mermaid svg .edgeLabel { white-space: normal; }
   .legende span { display: inline-block; padding: .15rem .6rem; margin-right: .4rem; border-radius: .3rem; border: 1px solid; }
 </style>
 </head>
@@ -240,7 +248,19 @@ HTML_VORLAGE = """<!doctype html>
 </pre>
 <script type="module">
   import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11.4.1/dist/mermaid.esm.min.mjs";
-  mermaid.initialize({ startOnLoad: true, securityLevel: "strict" });
+  mermaid.initialize({
+    startOnLoad: false,
+    securityLevel: "strict",
+    fontFamily: "system-ui, sans-serif",
+    flowchart: {
+      padding: 16,                                  // mehr Luft zwischen Text und Kastenrand
+      wrappingWidth: 240,                           // lange Texte umbrechen statt abschneiden
+      subGraphTitleMargin: { top: 6, bottom: 10 },  // Platz für die Agenten-Titel
+    },
+  });
+  // Erst zeichnen, wenn die Schrift geladen ist – sonst misst Mermaid die Texte falsch
+  await document.fonts.ready;
+  await mermaid.run();
 </script>
 </body>
 </html>
